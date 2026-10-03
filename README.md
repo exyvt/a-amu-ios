@@ -5,9 +5,6 @@ This project was written entirely in Swift.
 Requirements:
 To get this project to work, you need an iDevice with iOS 17.0 or newer, and a mac or pc compatible with 3utools or Sideloadly.
 
-Known Issues:
--saving images to camera roll
-    workaround: use share -> save to photos
 
 Hope you'll like the client!
 -exyvt
