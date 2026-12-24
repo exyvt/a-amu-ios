@@ -3,7 +3,7 @@ This project is a client for the a-amusement social media platform (https://gith
 This project was written entirely in Swift.
 
 Requirements:
-To get this project to work, you need an iDevice with iOS 17.0 or newer, and a mac or pc compatible with 3utools or Sideloadly.
+To get this project to work, you need an iDevice with iOS 26.0 or newer, and a mac or pc compatible with 3utools or Sideloadly.
 
 
 Hope you'll like the client!
