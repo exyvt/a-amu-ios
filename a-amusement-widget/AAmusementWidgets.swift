@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import UIKit
 import WidgetKit
 
 // MARK: - API models
@@ -49,8 +50,17 @@ private enum WidgetAPI {
         return (try? JSONDecoder().decode(WidgetPostsResponse.self, from: data))?.posts?.first
     }
 
+    static func downloadImage(from urlString: String?) async -> Data? {
+        guard let raw = urlString, !raw.isEmpty else { return nil }
+        let resolved = raw.lowercased().hasPrefix("http") ? raw : "https://app.a-amu.uk\(raw.hasPrefix("/") ? raw : "/\(raw)")"
+        guard let url = URL(string: resolved) else { return nil }
+        guard let (data, resp) = try? await URLSession.shared.data(from: url) else { return nil }
+        guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
+        return data
+    }
+
     static func trends() async -> [WidgetTrend] {
-        guard let url = URL(string: "https://app.a-amu.uk/api/v1/trends?limit=4") else { return [] }
+        guard let url = URL(string: "https://app.a-amu.uk/api/v1/trends?limit=3") else { return [] }
         guard let (data, _) = try? await URLSession.shared.data(from: url) else { return [] }
         return (try? JSONDecoder().decode(WidgetTrendsResponse.self, from: data))?.trends ?? []
     }
@@ -73,6 +83,7 @@ private extension String {
 private struct LatestPostEntry: TimelineEntry {
     let date: Date
     let post: WidgetPost?
+    let imageData: Data?
 }
 
 private struct LatestPostProvider: TimelineProvider {
@@ -87,21 +98,24 @@ private struct LatestPostProvider: TimelineProvider {
                 author: WidgetAuthor(username: "a-amusement", display_name: "a-amusement", avatar_url: nil),
                 likes: 0,
                 comments: 0
-            )
+            ),
+            imageData: nil
         )
     }
 
     func getSnapshot(in context: Context, completion: @escaping (LatestPostEntry) -> Void) {
         Task {
             let post = await WidgetAPI.latestPost()
-            completion(LatestPostEntry(date: Date(), post: post))
+            let imageData = await WidgetAPI.downloadImage(from: post?.image_url)
+            completion(LatestPostEntry(date: Date(), post: post, imageData: imageData))
         }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<LatestPostEntry>) -> Void) {
         Task {
             let post = await WidgetAPI.latestPost()
-            let entry = LatestPostEntry(date: Date(), post: post)
+            let imageData = await WidgetAPI.downloadImage(from: post?.image_url)
+            let entry = LatestPostEntry(date: Date(), post: post, imageData: imageData)
             let next = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date().addingTimeInterval(900)
             completion(Timeline(entries: [entry], policy: .after(next)))
         }
@@ -134,8 +148,23 @@ private struct LatestPostWidgetView: View {
 
                     Text(post.content.isEmpty ? "New post" : post.content)
                         .font(family == .systemSmall ? .subheadline : .body)
-                        .lineLimit(family == .systemSmall ? 5 : 4)
+                        .lineLimit(family == .systemSmall ? 4 : 3)
                         .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if family != .systemSmall {
+                        if let data = entry.imageData, let ui = UIImage(data: data) {
+                            Image(uiImage: ui)
+                                .resizable()
+                                .widgetAccentedRenderingMode(.fullColor)
+                                .scaledToFill()
+                                .frame(height: 80)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        } else if post.image_url != nil {
+                            Rectangle().fill(.gray.opacity(0.2))
+                                .frame(height: 80)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
 
                     Spacer(minLength: 0)
 
@@ -145,7 +174,7 @@ private struct LatestPostWidgetView: View {
                         Label("\(post.comments)", systemImage: "bubble.right")
                             .foregroundStyle(.secondary)
                         Spacer(minLength: 0)
-                        Text("a-amusement")
+                        Text("a-amu")
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(.blue)
                     }
@@ -170,7 +199,7 @@ private struct LatestPostWidgetView: View {
                 endPoint: .bottomTrailing
             )
         }
-        .widgetURL(URL(string: "https://app.a-amu.uk"))
+        .widgetURL(entry.post.flatMap { URL(string: "https://app.a-amu.uk/posts/\($0.id)") } ?? URL(string: "https://app.a-amu.uk"))
     }
 }
 
@@ -220,6 +249,7 @@ private struct TrendsProvider: TimelineProvider {
 }
 
 private struct TrendsWidgetView: View {
+    @Environment(\.widgetFamily) private var family
     let entry: TrendsEntry
 
     var body: some View {
@@ -231,7 +261,7 @@ private struct TrendsWidgetView: View {
                 Text("Trends")
                     .font(.headline)
                 Spacer(minLength: 0)
-                Text("a-amusement")
+                Text("a-amu")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.blue)
             }
@@ -243,7 +273,7 @@ private struct TrendsWidgetView: View {
                     .frame(maxWidth: .infinity)
                 Spacer()
             } else {
-                ForEach(entry.trends.prefix(4)) { trend in
+                ForEach(entry.trends.prefix(3)) { trend in
                     HStack(spacing: 8) {
                         Text("#")
                             .font(.subheadline.weight(.bold))
@@ -283,7 +313,7 @@ struct TrendsWidget: Widget {
         }
         .configurationDisplayName("Trends")
         .description("Shows trending topics on a-amusement.")
-        .supportedFamilies([.systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
 

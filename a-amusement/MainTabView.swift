@@ -15,6 +15,8 @@ struct MainTabView: View {
     @AppStorage("hapticsEnabled") private var haptics = true
     @AppStorage("tabBarLabels") private var tabBarLabels = true
     @AppStorage("tabBarSwipe") private var tabBarSwipe = true
+    @AppStorage("feedTabIcon") private var feedTabIcon: String = "house"
+    @AppStorage("feedTabLabel") private var feedTabLabel: String = "Home"
     @AppStorage("tabBarFont") private var tabBarFont: FontChoice = .system
     @AppStorage("tabBarFontScale") private var tabFontScale: Double = 1.0
     @AppStorage("rememberLastTab") private var rememberLastTab = true
@@ -49,6 +51,7 @@ struct MainTabView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             tabBar
+                .readableWidth(620)
         }
         .fullScreenCover(isPresented: $showNewPost) {
             NewPostView()
@@ -111,7 +114,7 @@ struct MainTabView: View {
                     .allowsHitTesting(false)
 
                 HStack(spacing: spacing) {
-                    tabItem(.feed, icon: tab == .feed ? "house.fill" : "house", label: "Home")
+                    tabItem(.feed, icon: tab == .feed ? (feedTabIcon == "house" ? "house.fill" : feedTabIcon) : (feedTabIcon == "house" ? "house" : feedTabIcon), label: feedTabLabel)
                     plusItem
                     meItem
                 }
@@ -153,7 +156,7 @@ struct MainTabView: View {
                             await MainActor.run {
                                 guard pressingSlot == 2, !didLongPress else { return }
                                 didLongPress = true
-                                if haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+                                if haptics { Haptics.impact(.medium) }
                                 showSwitcher = true
                             }
                         }
@@ -207,7 +210,7 @@ struct MainTabView: View {
 
     private func selectTab(_ t: Tab) {
         guard tab != t else { return }
-        if haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+        if haptics { Haptics.impact(.light) }
         if rememberLastTab { UserDefaults.standard.set(t.rawValue, forKey: "lastTab") }
         withAnimation(.snappy(duration: 0.2)) { tab = t }
     }

@@ -128,6 +128,7 @@ struct NotificationsView: View {
 
     private func actionText(_ kind: String) -> String {
         switch kind {
+        case "new_post": return "just posted!"
         case "like": return "liked your post"
         case "comment": return "commented on your post"
         case "follow": return "started following you"

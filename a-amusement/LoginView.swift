@@ -4,21 +4,29 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct LoginView: View {
     @EnvironmentObject var auth: AuthStore
     @Environment(\.dismiss) private var dismiss
     var showsGuestOption: Bool = true
-    @State private var mode: Mode = .token
+    @State private var mode: Mode = .password
     @State private var tokenText: String = ""
     @State private var email: String = ""
     @State private var password: String = ""
     @AppStorage("theme") private var theme: AppTheme = .blue
     @Environment(\.colorScheme) private var scheme
 
+    @State private var showRestorePicker = false
+    @State private var restoreURL: URL?
+    @State private var showRestoreSheet = false
+    @State private var restorePassphrase = BackupPassphraseStore.load() ?? ""
+    @State private var restoreError = ""
+    @State private var restoreSuccess = false
+
     enum Mode: String, CaseIterable, Identifiable {
-        case token = "Token"
         case password = "Email & password"
+        case token = "Token"
         var id: String { rawValue }
     }
 
@@ -105,20 +113,91 @@ struct LoginView: View {
                             .padding(.horizontal)
                         }
 
-                        Text("No token? Create one in Settings on the website, or sign up at a-amu.uk.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
-                            .padding(.bottom, 24)
+                        VStack(spacing: 12) {
+                            Button {
+                                if let url = URL(string: "https://app.a-amu.uk/register.php") {
+                                    UIApplication.shared.open(url)
+                                }
+                            } label: {
+                                Text("Sign up")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.glass)
+                            .tint(theme.color)
+
+                            Button {
+                                showRestorePicker = true
+                            } label: {
+                                Text("Restore from backup")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.glass)
+                            .tint(theme.color)
+                        }
+                        .padding(.horizontal)
+
                     }
+                    .readableWidth(620)
                 }
             }
             .navigationBarHidden(true)
+            .fileImporter(isPresented: $showRestorePicker, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
+                if case .success(let urls) = result, let url = urls.first {
+                    restoreURL = url
+                    showRestoreSheet = true
+                }
+            }
+            .sheet(isPresented: $showRestoreSheet) {
+                NavigationStack {
+                    Form {
+                        SecureField("Passphrase", text: $restorePassphrase)
+                        if !restoreError.isEmpty {
+                            Text(restoreError).foregroundStyle(.red)
+                        }
+                        Button("Restore") { performRestore() }
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
+                    .navigationTitle("Restore backup")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") {
+                                showRestoreSheet = false
+                                restoreError = ""
+                            }
+                        }
+                    }
+                    .onAppear {
+                        if restorePassphrase.isEmpty {
+                            restorePassphrase = BackupPassphraseStore.load() ?? ""
+                        }
+                    }
+                }
+            }
+            .alert("Restored", isPresented: $restoreSuccess) {
+                Button("OK") {}
+            } message: {
+                Text("Settings restored. Restart the app to apply all changes.")
+            }
         }
         .tint(theme.color)
         .onChange(of: auth.isLoggedIn) { _, loggedIn in
             if loggedIn { dismiss() }
+        }
+    }
+
+    private func performRestore() {
+        guard let url = restoreURL else { return }
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try Data(contentsOf: url)
+            try BackupManager.restore(from: data, passphrase: restorePassphrase)
+            auth.reloadSavedAccounts()
+            restoreError = ""
+            showRestoreSheet = false
+            restoreSuccess = true
+        } catch {
+            restoreError = error.localizedDescription
         }
     }
 

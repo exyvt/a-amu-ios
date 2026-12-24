@@ -4,13 +4,20 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct StreakCalendarView: View {
     @EnvironmentObject var streaks: StreakStore
+    @EnvironmentObject var auth: AuthStore
     @Environment(\.dismiss) var dismiss
     let username: String
     @AppStorage("theme") private var theme: AppTheme = .blue
     @State private var month: Date = Date()
+    @State private var showShareDialog = false
+    @State private var sharePayload: SharePayload?
+    @State private var makingSnapshot = false
+    @State private var postingStreak = false
+    @State private var streakPostError: String?
 
     private let cal = Calendar.current
 
@@ -33,6 +40,38 @@ struct StreakCalendarView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showShareDialog = true
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .disabled(makingSnapshot || postingStreak)
+                }
+            }
+            .overlay {
+                if makingSnapshot || postingStreak {
+                    ProgressView()
+                        .padding(14)
+                        .glassEffect(.clear, in: .circle)
+                }
+            }
+            .confirmationDialog("Share streak", isPresented: $showShareDialog, titleVisibility: .visible) {
+                Button("Share on a-amu") {
+                    Task { await shareStreakAsPost() }
+                }
+                Button("Share screenshot (iOS)") {
+                    Task { await shareStreakScreenshot() }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+            .alert("Could not share", isPresented: .init(get: { streakPostError != nil }, set: { if !$0 { streakPostError = nil } })) {
+                Button("OK", role: .cancel) { streakPostError = nil }
+            } message: {
+                Text(streakPostError ?? "")
+            }
+            .sheet(item: $sharePayload) { payload in
+                ActivityView(items: payload.items)
             }
             .task(id: username) {
                 await streaks.recordOpen(username: username)
@@ -186,5 +225,91 @@ struct StreakCalendarView: View {
         if let m = cal.date(byAdding: .month, value: delta, to: monthStart) {
             month = m
         }
+    }
+
+    private func shareStreakAsPost() async {
+        guard let token = auth.token else {
+            streakPostError = "Log in to post."
+            return
+        }
+        postingStreak = true
+        defer { postingStreak = false }
+        do {
+            let content = "🔥 I'm on a \(streaks.streak())-day streak on a-amusement! \(streaks.activeDays.count) active days."
+            _ = try await APIClient.createPost(token: token, content: content, image: nil, filename: nil)
+        } catch {
+            streakPostError = error.localizedDescription
+        }
+    }
+
+    private func shareStreakScreenshot() async {
+        makingSnapshot = true
+        let image = await StreakSnapshot.makeImage(
+            username: username,
+            streak: streaks.streak(),
+            best: streaks.bestStreak,
+            activeDays: streaks.activeDays.count,
+            themeRaw: UserDefaults.standard.string(forKey: "theme") ?? "blue"
+        )
+        makingSnapshot = false
+        if let image {
+            sharePayload = SharePayload(items: [image])
+        }
+    }
+}
+
+// MARK: - Snapshot
+
+enum StreakSnapshot {
+    @MainActor
+    static func makeImage(username: String, streak: Int, best: Int, activeDays: Int, themeRaw: String) async -> UIImage? {
+        let accent = AppTheme(rawValue: themeRaw)?.color ?? .blue
+        let content = StreakSnapshotView(username: username, streak: streak, best: best, activeDays: activeDays, accent: accent)
+            .frame(width: 340)
+            .padding(20)
+            .background(
+                LinearGradient(
+                    colors: [accent.opacity(0.28), Color.white, accent.opacity(0.14)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = 3
+        return renderer.uiImage
+    }
+}
+
+struct StreakSnapshotView: View {
+    let username: String
+    let streak: Int
+    let best: Int
+    let activeDays: Int
+    let accent: Color
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Image(systemName: "flame.fill").foregroundStyle(.orange)
+                Text("@\(username)").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.black.opacity(0.88))
+                Spacer()
+                Text("a-amu").font(.system(size: 11, weight: .bold)).foregroundStyle(accent)
+            }
+            Text("\(streak)").font(.system(size: 64, weight: .bold)).foregroundStyle(accent)
+            Text("day streak").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.black.opacity(0.7))
+            HStack(spacing: 24) {
+                VStack(spacing: 2) {
+                    Text("\(best)").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.black.opacity(0.88))
+                    Text("Best").font(.system(size: 11)).foregroundStyle(Color.black.opacity(0.55))
+                }
+                VStack(spacing: 2) {
+                    Text("\(activeDays)").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.black.opacity(0.88))
+                    Text("Active days").font(.system(size: 11)).foregroundStyle(Color.black.opacity(0.55))
+                }
+            }
+        }
+        .padding(18)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white.opacity(0.88)))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(accent.opacity(0.35), lineWidth: 1))
     }
 }

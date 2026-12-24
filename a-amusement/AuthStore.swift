@@ -23,6 +23,7 @@ final class AuthStore: ObservableObject {
     @Published var savedAccounts: [SavedAccount] = []
     @Published var isGuest: Bool = UserDefaults.standard.bool(forKey: "guestMode")
     @Published var gate: GatePrompt?
+    @Published var justLoggedInUsername: String? = nil
 
     struct GatePrompt: Identifiable {
         let id = UUID()
@@ -54,8 +55,17 @@ final class AuthStore: ObservableObject {
                         token = t
                         user = u
                         UserDefaults.standard.set(u.username, forKey: "activeUsername")
+                    } catch let e as APIError {
+                        switch e {
+                        case .badStatus(let code, _):
+                            if code == 401 || code == 403 {
+                                KeychainHelper.delete(account: "token_pending")
+                            }
+                        default:
+                            break
+                        }
                     } catch {
-                        KeychainHelper.delete(account: "token_pending")
+                        // Keep the pending token for a later retry.
                     }
                 }
             }
@@ -89,9 +99,17 @@ final class AuthStore: ObservableObject {
         user = u
         UserDefaults.standard.set(u.username, forKey: "activeUsername")
         exitGuestMode()
+        justLoggedInUsername = u.username
     }
 
     // MARK: - accounts persistence
+
+    func reloadSavedAccounts() {
+        loadSavedAccounts()
+        if token == nil, let first = savedAccounts.first {
+            switchAccount(to: first.username)
+        }
+    }
 
     private func loadSavedAccounts() {
         if let data = UserDefaults.standard.data(forKey: "savedAccounts"),
@@ -251,13 +269,42 @@ final class AuthStore: ObservableObject {
     func refreshUser() async {
         guard let t = token else { return }
         do {
-            user = try await APIClient.me(token: t)
-            if let u = user {
-                registerAccount(username: u.username, token: t, avatarURL: u.avatar_url)
-                UserDefaults.standard.set(u.username, forKey: "activeUsername")
+            let u = try await APIClient.me(token: t)
+            user = u
+            registerAccount(username: u.username, token: t, avatarURL: u.avatar_url)
+            UserDefaults.standard.set(u.username, forKey: "activeUsername")
+        } catch let e as APIError {
+            // Keep credentials when the device is offline or the server is unreachable.
+            // Only drop the session when the server clearly rejects the token.
+            switch e {
+            case .badStatus(let code, _):
+                if code == 401 || code == 403 {
+                    logoutCurrent()
+                }
+            case .network:
+                break
+            default:
+                break
             }
         } catch {
-            logoutCurrent()
+            // Unknown error: keep credentials and try again later.
+        }
+    }
+
+    /// Try to restore a saved session once the device is online again.
+    func restoreSessionIfNeeded() async {
+        if token != nil {
+            if user == nil { await refreshUser() }
+            return
+        }
+        loadSavedAccounts()
+        if let active = UserDefaults.standard.string(forKey: "activeUsername"),
+           savedAccounts.contains(where: { $0.username == active }) {
+            switchAccount(to: active)
+            return
+        }
+        if let first = savedAccounts.first {
+            switchAccount(to: first.username)
         }
     }
 

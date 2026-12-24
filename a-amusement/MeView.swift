@@ -16,6 +16,8 @@ struct MeView: View {
     @AppStorage("showStreakBar") private var showStreakBar = true
     @AppStorage("showJoinDate") private var showJoinDate = true
     @AppStorage("showBio") private var showBio = true
+    @AppStorage("titleFont") private var titleFont: FontChoice = .system
+    @AppStorage("titleFontScale") private var titleFontScale: Double = 1.0
 
     var body: some View {
         NavigationStack {
@@ -34,6 +36,7 @@ struct MeView: View {
                         }
                         .padding()
                         .padding(.bottom, 80)
+                        .readableWidth(860)
                     } else if auth.isGuest {
                         VStack(spacing: 16) {
                             guestCard
@@ -42,6 +45,7 @@ struct MeView: View {
                         }
                         .padding()
                         .padding(.bottom, 80)
+                        .readableWidth(860)
                     } else {
                         Text("Not logged in.")
                             .foregroundStyle(.secondary)
@@ -51,6 +55,12 @@ struct MeView: View {
             }
             .navigationTitle("Me")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text("Me")
+                        .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
+                }
+            }
             .sheet(isPresented: $showSettings) {
                 SettingsView().environmentObject(auth)
             }
@@ -58,6 +68,7 @@ struct MeView: View {
                 if let u = auth.user {
                     StreakCalendarView(username: u.username)
                         .environmentObject(streaks)
+                        .environmentObject(auth)
                 }
             }
             .navigationDestination(isPresented: $showProfile) {

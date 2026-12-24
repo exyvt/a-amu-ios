@@ -124,6 +124,16 @@ enum AppFontOption: String, CaseIterable, Identifiable {
     case baskerville = "Baskerville"
     case bodoni = "BodoniSvtyTwoITCTT-Book"
     case rockwell = "Rockwell"
+    case helvetica = "Helvetica"
+    case arial = "ArialMT"
+    case courier = "Courier"
+    case times = "Times-Roman"
+    case chalkduster = "Chalkduster"
+    case partyLet = "PartyLetPlain"
+    case savoye = "SavoyeLetPlain"
+    case appleSDGothic = "AppleSDGothicNeo-Regular"
+    case pingFang = "PingFangTC-Regular"
+    case zapfDingbats = "ZapfDingbatsITC"
 
     var id: String { rawValue }
 
@@ -159,6 +169,16 @@ enum AppFontOption: String, CaseIterable, Identifiable {
         case .baskerville: return "Baskerville"
         case .bodoni: return "Bodoni 72"
         case .rockwell: return "Rockwell"
+        case .helvetica: return "Helvetica"
+        case .arial: return "Arial"
+        case .courier: return "Courier"
+        case .times: return "Times"
+        case .chalkduster: return "Chalkduster"
+        case .partyLet: return "Party LET"
+        case .savoye: return "Savoye LET"
+        case .appleSDGothic: return "Apple SD Gothic Neo"
+        case .pingFang: return "PingFang TC"
+        case .zapfDingbats: return "Zapf Dingbats"
         }
     }
 
@@ -231,4 +251,17 @@ struct AccentGradientBackground: View {
             }
         }
     }
+}
+
+// MARK: - Adaptive layout helpers for iPad / iPhone Duo
+
+extension View {
+    /// Constrain content to a readable width on large screens (iPad / Duo open).
+    func readableWidth(_ max: CGFloat = 760) -> some View {
+        self
+            .frame(maxWidth: max)
+            .frame(maxWidth: .infinity)
+    }
+
+    /// Returns true-ish adaptation: use horizontal size class via environment.
 }

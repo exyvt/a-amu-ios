@@ -13,6 +13,8 @@ struct a_amusementApp: App {
     @StateObject private var streaks = StreakStore()
     @AppStorage("theme") private var theme: AppTheme = .blue
     @AppStorage("appearance") private var appearance: AppAppearance = .system
+    @AppStorage("uiFont") private var uiFont: FontChoice = .system
+    @AppStorage("uiFontScale") private var uiFontScale: Double = 1.0
 
     init() {
         UserDefaults.standard.register(defaults: [
@@ -21,6 +23,10 @@ struct a_amusementApp: App {
             "accentB": 1.0,
             "gradientIntensity": 0.7,
             "showPostImages": true,
+            "hapticStrength": 1.0,
+            "feedTabIcon": "house",
+            "feedTabLabel": "Home",
+            "listenBrainzSpotify": true,
             "hapticsEnabled": true,
             "showRepostButton": true,
             "showStreakBar": true,
@@ -59,6 +65,10 @@ struct a_amusementApp: App {
             "usernameFontScale": 1.0,
             "commentFontScale": 1.0,
             "tabBarFontScale": 1.0,
+            "uiFont": "system",
+            "uiFontScale": 1.0,
+            "titleFont": "system",
+            "titleFontScale": 1.0,
             "postLineSpacing": 2.0,
             "showTimestamps": true,
             "showCommentCount": true,
@@ -91,6 +101,7 @@ struct a_amusementApp: App {
                 .environmentObject(streaks)
                 .tint(theme.color)
                 .preferredColorScheme(appearance.colorScheme)
+                .font(uiFont.font(size: 17 * uiFontScale))
         }
     }
 }

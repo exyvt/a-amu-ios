@@ -24,6 +24,9 @@ struct ProfileView: View {
     @State private var openedPost: APIPost?
     @State private var openedTag: String?
     @State private var commentPost: APIPost?
+    @State private var showAvatarViewer = false
+    @State private var showShareProfile = false
+    @State private var profileShareURL: URL?
 
     var body: some View {
         ZStack {
@@ -53,10 +56,44 @@ struct ProfileView: View {
                 .padding(.horizontal)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
+                .readableWidth(860)
             }
         }
         .navigationTitle("@\(username)")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    if let url = URL(string: "https://app.a-amu.uk/users/\(username)") {
+                        profileShareURL = url
+                        showShareProfile = true
+                    }
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .accessibilityLabel("Share profile")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    if let url = URL(string: "https://app.a-amu.uk/users/\(username)") {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
+                    Image(systemName: "safari")
+                }
+                .accessibilityLabel("Open in browser")
+            }
+        }
+        .sheet(isPresented: $showShareProfile) {
+            if let url = profileShareURL {
+                ActivityView(items: [url])
+            }
+        }
+        .fullScreenCover(isPresented: $showAvatarViewer) {
+            if let url = user?.avatarURL {
+                ImageViewer(url: url)
+            }
+        }
         .task { await load() }
         .refreshable { await reload() }
         .navigationDestination(item: $openedProfile) { username in
@@ -83,47 +120,45 @@ struct ProfileView: View {
 
     private func profileHeader(_ u: APIUser) -> some View {
         VStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [theme.color.opacity(0.4), theme.color.opacity(0.12)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 120, height: 120)
+            Button {
+                if u.avatarURL != nil { showAvatarViewer = true }
+            } label: {
                 AsyncImage(url: u.avatarURL) { img in
                     img.resizable().scaledToFill()
                 } placeholder: {
                     Image(systemName: "person.fill")
-                        .font(.system(size: 46))
+                        .font(.system(size: 56))
                         .foregroundStyle(.secondary)
                 }
-                .frame(width: 108, height: 108)
+                .frame(width: 140, height: 140)
                 .clipShape(Circle())
-                .overlay(
-                    Circle()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.7), theme.color.opacity(0.55)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 3
-                        )
-                        .frame(width: 108, height: 108)
-                )
             }
+            .buttonStyle(.plain)
             .shadow(color: theme.color.opacity(0.28), radius: 16, y: 7)
 
             VStack(spacing: 2) {
-                Text(u.display_name)
-                    .font(.title2.weight(.bold))
-                    .multilineTextAlignment(.center)
+                HStack(spacing: 6) {
+                    Text(u.display_name)
+                        .font(.title2.weight(.bold))
+                        .multilineTextAlignment(.center)
+                    if (u.role ?? "").lowercased().contains("admin") {
+                        Image(systemName: "checkmark.seal.fill")
+                            .foregroundStyle(.blue)
+                            .font(.title3)
+                            .accessibilityLabel("Admin")
+                    }
+                }
                 Text("@\(u.username)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                if (u.role ?? "").lowercased().contains("admin") {
+                    Text("Admin")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(.blue))
+                }
             }
 
             if showBio, let bio = u.bio, !bio.isEmpty {

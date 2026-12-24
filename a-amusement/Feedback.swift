@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 enum FeedbackTiming {
     /// Speed multiplier: 0.6 fast, 1.0 normal, 1.5 slow.
@@ -101,5 +102,24 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+enum Haptics {
+    static var enabled: Bool {
+        if UserDefaults.standard.object(forKey: "hapticsEnabled") == nil { return true }
+        return UserDefaults.standard.bool(forKey: "hapticsEnabled")
+    }
+
+    static var strength: Double {
+        let value = UserDefaults.standard.double(forKey: "hapticStrength")
+        return value > 0 ? value : 1.0
+    }
+
+    static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
+        guard enabled else { return }
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.prepare()
+        generator.impactOccurred(intensity: CGFloat(strength))
     }
 }

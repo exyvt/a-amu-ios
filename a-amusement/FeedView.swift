@@ -25,6 +25,8 @@ struct FeedView: View {
     @AppStorage("hapticsEnabled") private var haptics = true
     @AppStorage("postCornerRadius") private var cardRadius: Double = 16
     @AppStorage("feedPageSize") private var pageSize: Int = 20
+    @AppStorage("titleFont") private var titleFont: FontChoice = .system
+    @AppStorage("titleFontScale") private var titleFontScale: Double = 1.0
 
     var body: some View {
         ZStack {
@@ -100,12 +102,18 @@ struct FeedView: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
+                    .readableWidth(860)
                 }
             }
         }
         .navigationTitle(auth.user.map { "@\($0.username)" } ?? "Feed")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(auth.user.map { "@\($0.username)" } ?? "Feed")
+                    .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
+                    .lineLimit(1)
+            }
             ToolbarItem(placement: .topBarLeading) {
                 if auth.isLoggedIn {
                     Button { showNotifications = true } label: {
@@ -222,7 +230,7 @@ struct FeedView: View {
                 updatePost(post.id, likes: r.likes, liked: r.liked)
             }
             if haptics {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                Haptics.impact(.light)
             }
         } catch { }
     }
@@ -248,7 +256,7 @@ struct FeedView: View {
                 posts[idx].reposted = r.reposted
             }
             if haptics {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                Haptics.impact(.light)
             }
         } catch { }
     }

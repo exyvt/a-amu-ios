@@ -87,6 +87,7 @@ enum NotificationService {
 
     private static func kindKey(_ raw: String) -> String {
         let k = raw.lowercased()
+        if k.contains("new_post") || k == "post" || k.contains("posted") { return "new_post" }
         if k.contains("like") { return "like" }
         if k.contains("repost") { return "repost" }
         if k.contains("comment") || k.contains("reply") { return "comment" }
@@ -99,6 +100,7 @@ enum NotificationService {
         let d = UserDefaults.standard
         func flag(_ key: String) -> Bool { d.object(forKey: key) as? Bool ?? true }
         switch kind {
+        case "new_post": return flag("notifyPosts")
         case "like": return flag("notifyLikes")
         case "repost": return flag("notifyReposts")
         case "comment": return flag("notifyComments")
@@ -110,6 +112,7 @@ enum NotificationService {
 
     private static func title(_ kind: String, actor: String) -> String {
         switch kind {
+        case "new_post": return "@\(actor) just posted!"
         case "like": return "@\(actor) liked your post"
         case "repost": return "@\(actor) reposted your post"
         case "comment": return "@\(actor) commented on your post"
@@ -124,6 +127,7 @@ enum NotificationService {
             return p.count > 140 ? String(p.prefix(140)) + "…" : p
         }
         switch kind {
+        case "new_post": return "Tap to read the post."
         case "like": return "Tap to see who liked it."
         case "repost": return "Your post has a new repost."
         case "comment": return "Someone left a new comment."

@@ -5,6 +5,7 @@
 
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject var auth: AuthStore
@@ -17,7 +18,13 @@ struct SettingsView: View {
     @AppStorage("accentG") private var accentG: Double = 0.478
     @AppStorage("accentB") private var accentB: Double = 1.0
     @AppStorage("showPostImages") private var showPostImages: Bool = true
+    @AppStorage("showLinkPreviews") private var showLinkPreviews: Bool = true
     @AppStorage("hapticsEnabled") private var hapticsEnabled: Bool = true
+    @AppStorage("hapticStrength") private var hapticStrength: Double = 1.0
+    @AppStorage("feedTabIcon") private var feedTabIcon: String = "house"
+    @AppStorage("feedTabLabel") private var feedTabLabel: String = "Home"
+    @AppStorage("listenBrainzToken") private var listenBrainzToken: String = ""
+    @AppStorage("postSignature") private var postSignature: String = ""
     @AppStorage("showRepostButton") private var showRepostButton: Bool = true
     @AppStorage("showStreakBar") private var showStreakBar: Bool = true
     @AppStorage("notifyPosts") private var notifyPosts: Bool = true
@@ -55,6 +62,10 @@ struct SettingsView: View {
     @AppStorage("usernameFontScale") private var usernameFontScale: Double = 1.0
     @AppStorage("commentFontScale") private var commentFontScale: Double = 1.0
     @AppStorage("tabBarFontScale") private var tabBarFontScale: Double = 1.0
+    @AppStorage("uiFont") private var uiFont: FontChoice = .system
+    @AppStorage("uiFontScale") private var uiFontScale: Double = 1.0
+    @AppStorage("titleFont") private var titleFont: FontChoice = .system
+    @AppStorage("titleFontScale") private var titleFontScale: Double = 1.0
     @AppStorage("postLineSpacing") private var postLineSpacing: Double = 2
     @AppStorage("showTimestamps") private var showTimestamps = true
     @AppStorage("showCommentCount") private var showCommentCount = true
@@ -87,6 +98,20 @@ struct SettingsView: View {
     @State private var showLogoutConfirm = false
     @State private var releaseChecking = false
     @State private var releaseStatus = ""
+    @State private var revealEmail = false
+    @State private var showBackupSheet = false
+    @State private var backupPassphrase = ""
+    @State private var backupPassphraseConfirm = ""
+    @State private var backupError = ""
+    @State private var backupShareURL: URL?
+    @State private var showBackupShare = false
+    @State private var showRestorePicker = false
+    @State private var restoreURL: URL?
+    @State private var showRestoreSheet = false
+    @State private var restorePassphrase = ""
+    @State private var restoreError = ""
+    @State private var restoreSuccess = false
+    @State private var showIconPicker = false
 
     var body: some View {
         NavigationStack {
@@ -97,6 +122,8 @@ struct SettingsView: View {
                     appearanceSection
                     animationsSection
                     fontsSection
+                    interfaceSection
+                    musicSection
                     feedSection
                     tabsSection
                     profileSection
@@ -140,6 +167,27 @@ struct SettingsView: View {
                 Button("Log out", role: .destructive) { auth.logout() }
                 Button("Cancel", role: .cancel) {}
             }
+            .fileImporter(isPresented: $showRestorePicker, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
+                if case .success(let urls) = result, let url = urls.first {
+                    restoreURL = url
+                    showRestoreSheet = true
+                }
+            }
+            .sheet(isPresented: $showBackupSheet) { backupSheet }
+            .sheet(isPresented: $showBackupShare) {
+                if let url = backupShareURL {
+                    ActivityView(items: [url])
+                }
+            }
+            .sheet(isPresented: $showRestoreSheet) { restoreSheet }
+            .sheet(isPresented: $showIconPicker) {
+                IconPickerView(selection: $feedTabIcon)
+            }
+            .alert("Restored", isPresented: $restoreSuccess) {
+                Button("OK") {}
+            } message: {
+                Text("Settings restored. Restart the app to apply all changes.")
+            }
             .onAppear {
                 customColor = Color(red: accentR, green: accentG, blue: accentB)
             }
@@ -161,7 +209,12 @@ struct SettingsView: View {
             if let u = auth.user {
                 LabeledContent("Username", value: "@\(u.username)")
                 if let e = u.email, !e.isEmpty {
-                    LabeledContent("Email", value: e)
+                    if revealEmail {
+                        LabeledContent("Email", value: e)
+                    } else {
+                        Button("Tap to reveal email") { revealEmail = true }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 if let r = u.role, !r.isEmpty {
                     LabeledContent("Role", value: r)
@@ -331,9 +384,63 @@ struct SettingsView: View {
         }
     }
 
+    private var interfaceSection: some View {
+        Section("Interface") {
+            NavigationLink {
+                FontPickerView(title: "UI font", selection: $uiFont)
+            } label: {
+                LabeledContent("UI font", value: uiFont.displayName)
+            }
+            scaleSlider("UI font size", value: $uiFontScale, range: 0.85...1.4)
+            NavigationLink {
+                FontPickerView(title: "Top title font", selection: $titleFont)
+            } label: {
+                LabeledContent("Top title font", value: titleFont.displayName)
+            }
+            scaleSlider("Top title size", value: $titleFontScale, range: 0.85...1.4)
+            Toggle("Show tab bar text", isOn: $tabBarLabels)
+            HStack {
+                Text("Feed button icon")
+                Spacer()
+                Button {
+                    showIconPicker = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: feedTabIcon)
+                        Text(feedTabIcon)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .glassEffect(.clear, in: .rect(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+            }
+            TextField("Feed button name (shown under the icon)", text: $feedTabLabel)
+                .autocorrectionDisabled()
+        }
+    }
+
+    private var musicSection: some View {
+        Section("Music") {
+            SecureField("ListenBrainz token", text: $listenBrainzToken)
+                .textContentType(.password)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Text("Spotify links are chosen per post from the new post screen.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Text("Add a ListenBrainz token to attach your currently playing song to a new post.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     private var feedSection: some View {
         Section("Posts") {
             Toggle("Show images in posts", isOn: $showPostImages)
+            Toggle("Show link previews in posts", isOn: $showLinkPreviews)
             Toggle("Show avatars in posts", isOn: $showAvatarsInFeed)
             Toggle("Show display names in posts", isOn: $showDisplayNameInPosts)
             Toggle("Show timestamps", isOn: $showTimestamps)
@@ -367,6 +474,8 @@ struct SettingsView: View {
                 Text("30").tag(30)
                 Text("50").tag(50)
             }
+            TextField("Custom signature added to posts", text: $postSignature, axis: .vertical)
+                .lineLimit(2...4)
         }
     }
 
@@ -385,6 +494,15 @@ struct SettingsView: View {
             Toggle("Show join dates", isOn: $showJoinDate)
             Toggle("Show streak bar on Me", isOn: $showStreakBar)
             Toggle("Haptic feedback", isOn: $hapticsEnabled)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Haptic strength")
+                    Spacer()
+                    Text("\(Int(hapticStrength * 100))%").foregroundStyle(.secondary)
+                }
+                Slider(value: $hapticStrength, in: 0.2...1.0, step: 0.1)
+            }
+            .disabled(!hapticsEnabled)
             Toggle("Ask before deleting a post", isOn: $confirmDeletePost)
             Toggle("Ask before deleting a comment", isOn: $confirmDeleteComment)
         }
@@ -545,6 +663,104 @@ struct SettingsView: View {
             } label: {
                 Text("Reload profile").frame(maxWidth: .infinity, alignment: .center)
             }
+            Button {
+                createBackup()
+            } label: {
+                Text("Back up settings").frame(maxWidth: .infinity, alignment: .center)
+            }
+            Button {
+                showRestorePicker = true
+            } label: {
+                Text("Restore from backup").frame(maxWidth: .infinity, alignment: .center)
+            }
+        }
+    }
+
+    private var backupSheet: some View {
+        NavigationStack {
+            Form {
+                SecureField("Passphrase", text: $backupPassphrase)
+                SecureField("Confirm passphrase", text: $backupPassphraseConfirm)
+                if !backupError.isEmpty {
+                    Text(backupError).foregroundStyle(.red)
+                }
+                Button("Create backup") { createBackup() }
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+            .navigationTitle("Back up settings")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        showBackupSheet = false
+                        backupPassphrase = ""
+                        backupPassphraseConfirm = ""
+                        backupError = ""
+                    }
+                }
+            }
+        }
+    }
+
+    private var restoreSheet: some View {
+        NavigationStack {
+            Form {
+                SecureField("Passphrase", text: $restorePassphrase)
+                if !restoreError.isEmpty {
+                    Text(restoreError).foregroundStyle(.red)
+                }
+                Button("Restore") { performRestore() }
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+            .navigationTitle("Restore backup")
+            .onAppear {
+                if restorePassphrase.isEmpty {
+                    restorePassphrase = BackupPassphraseStore.load() ?? ""
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        showRestoreSheet = false
+                        restorePassphrase = ""
+                        restoreError = ""
+                    }
+                }
+            }
+        }
+    }
+
+    private func createBackup() {
+        let passphrase = BackupPassphraseStore.generate()
+        BackupPassphraseStore.save(passphrase)
+        do {
+            let data = try BackupManager.makeBackup(passphrase: passphrase)
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("a-amusement-backup.aamubackup")
+            try data.write(to: url)
+            backupShareURL = url
+            showBackupSheet = false
+            showBackupShare = true
+            backupPassphrase = passphrase
+            backupPassphraseConfirm = ""
+            backupError = ""
+        } catch {
+            backupError = error.localizedDescription
+        }
+    }
+
+    private func performRestore() {
+        guard let url = restoreURL else { return }
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try Data(contentsOf: url)
+            try BackupManager.restore(from: data, passphrase: restorePassphrase)
+            auth.reloadSavedAccounts()
+            restoreError = ""
+            restorePassphrase = ""
+            showRestoreSheet = false
+            restoreSuccess = true
+        } catch {
+            restoreError = error.localizedDescription
         }
     }
 
@@ -601,7 +817,11 @@ struct SettingsView: View {
     private func resetAllSettings() {
         resetAppearance()
         showPostImages = true
+        showLinkPreviews = true
         hapticsEnabled = true
+        hapticStrength = 1.0
+        feedTabIcon = "house"
+        feedTabLabel = "Home"
         showRepostButton = true
         showStreakBar = true
         postCornerRadius = 16
@@ -639,6 +859,10 @@ struct SettingsView: View {
         usernameFontScale = 1.0
         commentFontScale = 1.0
         tabBarFontScale = 1.0
+        uiFont = .system
+        uiFontScale = 1.0
+        titleFont = .system
+        titleFontScale = 1.0
         postLineSpacing = 2
         showTimestamps = true
         showCommentCount = true
@@ -659,5 +883,66 @@ struct SettingsView: View {
         searchAutoFocus = true
         showProfileStats = true
         showShareOnCards = true
+        listenBrainzToken = ""
+    }
+}
+
+struct IconPickerView: View {
+    @Binding var selection: String
+    @Environment(\.dismiss) var dismiss
+    @AppStorage("theme") private var theme: AppTheme = .blue
+    private let symbols: [String] = [
+        "house", "house.fill", "star", "star.fill", "heart", "heart.fill",
+        "bolt", "bolt.fill", "flame", "flame.fill", "leaf", "leaf.fill",
+        "moon", "moon.fill", "sun.max", "sun.max.fill", "cloud", "cloud.fill",
+        "music.note", "music.note.house", "camera", "camera.fill", "photo",
+        "photo.fill", "book", "book.fill", "pencil", "pencil.circle",
+        "tray", "tray.fill", "bell", "bell.fill", "flag", "flag.fill",
+        "tag", "tag.fill", "gift", "gift.fill", "cart", "cart.fill",
+        "person", "person.fill", "person.crop.circle", "person.crop.circle.fill",
+        "gear", "gearshape", "gearshape.fill", "sparkles", "wand.and.stars",
+        "magnifyingglass", "ellipsis", "plus", "plus.circle", "plus.circle.fill",
+        "message", "message.fill", "bubble.left", "bubble.left.fill",
+        "paperplane", "paperplane.fill", "bookmark", "bookmark.fill"
+    ]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 60))], spacing: 12) {
+                    ForEach(symbols, id: \.self) { sym in
+                        Button {
+                            selection = sym
+                            dismiss()
+                        } label: {
+                            VStack(spacing: 4) {
+                                Image(systemName: sym)
+                                    .font(.title2)
+                                    .foregroundStyle(selection == sym ? theme.color : .primary)
+                                Text(sym)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            .frame(width: 70, height: 70)
+                            .glassEffect(.clear, in: .rect(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(selection == sym ? theme.color : .clear, lineWidth: 2)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle("Choose an icon")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
     }
 }

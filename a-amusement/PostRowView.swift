@@ -21,6 +21,7 @@ struct PostRowView: View {
     @State private var makingSnapshot = false
     @AppStorage("theme") private var theme: AppTheme = .blue
     @AppStorage("showPostImages") private var showPostImages = true
+    @AppStorage("showLinkPreviews") private var showLinkPreviews = true
     @AppStorage("showRepostButton") private var showRepostButton = true
     @AppStorage("showRepostedBy") private var showRepostedBy = true
     @AppStorage("showAvatarsInFeed") private var showAvatars = true
@@ -112,6 +113,9 @@ struct PostRowView: View {
                 }
                 .buttonStyle(.plain)
             }
+            if showLinkPreviews, let linkURL = RichText.firstURL(in: post.content) {
+                LinkPreviewView(url: linkURL)
+            }
             HStack(spacing: 18) {
                 likeButton
                 commentButton
@@ -190,6 +194,9 @@ struct PostRowView: View {
         .confirmationDialog("Share post", isPresented: $showShareDialog, titleVisibility: .visible) {
             Button("Share link") {
                 sharePayload = SharePayload(items: [shareURL])
+            }
+            Button("Copy text") {
+                UIPasteboard.general.string = post.content
             }
             Button("Share screenshot") {
                 Task {

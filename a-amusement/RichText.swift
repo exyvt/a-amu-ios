@@ -66,4 +66,17 @@ enum RichText {
         }
         return true
     }
+
+    /// Returns the first http(s) URL found in the text, if any.
+    static func firstURL(in content: String) -> URL? {
+        let pattern = "https?://\\S+"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let ns = content as NSString
+        guard let m = regex.firstMatch(in: content, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        var urlText = ns.substring(with: m.range)
+        while let ch = urlText.last, ".,;:!?)]}\"".contains(ch) {
+            urlText.removeLast()
+        }
+        return URL(string: urlText)
+    }
 }

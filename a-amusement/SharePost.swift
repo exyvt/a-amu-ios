@@ -88,9 +88,9 @@ struct PostSnapshotView: View {
                         .foregroundStyle(Color.black.opacity(0.55))
                 }
                 Spacer(minLength: 0)
-                Text("a-amusement")
+                Text("a-amu")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(accent)
+                    .foregroundStyle(accent.opacity(0.7))
             }
 
             if !post.content.isEmpty {

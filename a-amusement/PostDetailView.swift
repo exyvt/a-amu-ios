@@ -104,6 +104,7 @@ struct PostDetailView: View {
                     }
                 }
                 .padding()
+                .readableWidth(860)
                 .animation((animationsEnabled && commentAnimations) ? .spring(response: 0.4 * animationSpeed, dampingFraction: 0.78) : nil, value: comments)
             }
             if makingSnapshot {
@@ -176,6 +177,9 @@ struct PostDetailView: View {
                 let url = post.url.flatMap { URL(string: $0) } ?? URL(string: "https://app.a-amu.uk/posts/\(post.id)") ?? URLHelper.site
                 sharePayload = SharePayload(items: [url])
             }
+            Button("Copy text") {
+                UIPasteboard.general.string = post.content
+            }
             Button("Share screenshot") {
                 Task {
                     makingSnapshot = true
@@ -236,7 +240,7 @@ struct PostDetailView: View {
                 post = APIPost(id: post.id, content: post.content, image_url: post.image_url, created_at: post.created_at, url: post.url, author: post.author, likes: r.likes, comments: post.comments, liked: r.liked, reposts: post.reposts, reposted: post.reposted, reposted_by: post.reposted_by)
             }
             if haptics {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                Haptics.impact(.light)
             }
         } catch { }
     }
@@ -253,7 +257,7 @@ struct PostDetailView: View {
             post.reposts = r.reposts
             post.reposted = r.reposted
             if haptics {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                Haptics.impact(.light)
             }
         } catch { }
     }

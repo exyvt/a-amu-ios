@@ -13,6 +13,11 @@ struct RootView: View {
     @State private var showSplash = true
     @State private var splashOpacity: Double = 1
     @State private var lastNotifId = 0
+    @State private var showWelcome = false
+    @State private var welcomeName = ""
+    @State private var welcomeAvatar: URL? = nil
+    @State private var hadUser = false
+    @StateObject private var network = NetworkMonitor.shared
     @AppStorage("pollIntervalMinutes") private var pollInterval: Int = 1
 
     private var showGate: Binding<Bool> {
@@ -25,7 +30,10 @@ struct RootView: View {
     var body: some View {
         ZStack {
             Group {
-                if auth.hasAccess {
+                if !network.isOnline {
+                    OfflineView()
+                        .environmentObject(auth)
+                } else if auth.hasAccess {
                     MainTabView()
                 } else {
                     LoginView()
@@ -36,6 +44,26 @@ struct RootView: View {
                     .opacity(splashOpacity)
                     .ignoresSafeArea()
                     .transition(.opacity)
+            }
+            if showWelcome {
+                ZStack {
+                    Color.black.opacity(0.35).ignoresSafeArea()
+                    VStack(spacing: 16) {
+                        AsyncImage(url: welcomeAvatar) { img in
+                            img.resizable().scaledToFill()
+                        } placeholder: {
+                            Circle().fill(.gray.opacity(0.3))
+                        }
+                        .frame(width: 96, height: 96)
+                        .clipShape(Circle())
+                        Text("Welcome, @\(welcomeName)")
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(.white)
+                    }
+                    .padding(32)
+                    .glassEffect(.clear, in: .rect(cornerRadius: 24, style: .continuous))
+                }
+                .transition(.opacity)
             }
         }
         .alert("Log in required", isPresented: showGate) {
@@ -87,9 +115,30 @@ struct RootView: View {
                 streaks.clear()
             }
         }
+        .onChange(of: auth.justLoggedInUsername) { _, name in
+            guard let name else { return }
+            welcomeName = name
+            welcomeAvatar = auth.user?.avatarURL
+            withAnimation { showWelcome = true }
+            Task {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                await MainActor.run {
+                    withAnimation { showWelcome = false }
+                    auth.justLoggedInUsername = nil
+                }
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, let u = auth.user {
                 Task { await streaks.recordOpen(username: u.username) }
+            }
+            if phase == .active {
+                Task { await auth.restoreSessionIfNeeded() }
+            }
+        }
+        .onChange(of: network.isOnline) { _, online in
+            if online {
+                Task { await auth.restoreSessionIfNeeded() }
             }
         }
     }
