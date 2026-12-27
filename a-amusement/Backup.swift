@@ -3,6 +3,7 @@
 //  a-amusement
 //
 
+import CoreText
 import CryptoKit
 import Foundation
 import SwiftUI
@@ -37,6 +38,12 @@ enum BackupManager {
     /// Format: magic (8 bytes) + key (32 bytes) + AES-GCM combined box.
     private static let magic = Data("AAMUBK2".utf8)
     private static let keyLength = 32
+    private static let streakPrefix = "streakDays_"
+
+    private static var fontsFolder: URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return docs.appendingPathComponent("Fonts", isDirectory: true)
+    }
 
     static let settingKeys: [String] = [
         "accentB","accentG","accentR","animationSpeed","animationsEnabled",
@@ -87,14 +94,35 @@ enum BackupManager {
         }
         let tokensData = try JSONEncoder().encode(tokens)
 
+        // Move device-local state so a backup works on any device.
+        var streaks: [String: [String]] = [:]
+        for (key, value) in UserDefaults.standard.dictionaryRepresentation() where key.hasPrefix(streakPrefix) {
+            if let days = value as? [String] {
+                streaks[String(key.dropFirst(streakPrefix.count))] = days
+            }
+        }
+
+        var fontFiles: [String: Data] = [:]
+        if let files = try? FileManager.default.contentsOfDirectory(at: fontsFolder, includingPropertiesForKeys: nil) {
+            for file in files {
+                if let data = try? Data(contentsOf: file) {
+                    fontFiles[file.lastPathComponent] = data
+                }
+            }
+        }
+
         let payload: [String: Any] = [
-            "version": 2,
+            "version": 3,
             "createdAt": ISO8601DateFormatter().string(from: Date()),
             "settings": settings,
             "accountsData": accountsData ?? Data(),
             "tokensData": tokensData,
             "draftsData": draftsData ?? Data(),
-            "guestMode": UserDefaults.standard.bool(forKey: "guestMode")
+            "guestMode": UserDefaults.standard.bool(forKey: "guestMode"),
+            "activeUsername": UserDefaults.standard.string(forKey: "activeUsername") ?? "",
+            "lastTab": UserDefaults.standard.string(forKey: "lastTab") ?? "",
+            "streaks": streaks,
+            "fontFiles": fontFiles
         ]
 
         return try PropertyListSerialization.data(
@@ -182,6 +210,13 @@ enum BackupManager {
         }
 
         if let accountsData = payload["accountsData"] as? Data, !accountsData.isEmpty {
+            // Clear tokens of the accounts on this device before overwriting them.
+            if let oldData = UserDefaults.standard.data(forKey: "savedAccounts"),
+               let oldAccounts = try? JSONDecoder().decode([SavedAccount].self, from: oldData) {
+                for account in oldAccounts {
+                    KeychainHelper.delete(account: "token_\(account.username)")
+                }
+            }
             UserDefaults.standard.set(accountsData, forKey: "savedAccounts")
         }
         if let draftsData = payload["draftsData"] as? Data, !draftsData.isEmpty {
@@ -195,6 +230,44 @@ enum BackupManager {
         }
         if let guestMode = payload["guestMode"] as? Bool {
             UserDefaults.standard.set(guestMode, forKey: "guestMode")
+        }
+
+        // Active account and last tab.
+        if let active = payload["activeUsername"] as? String {
+            if active.isEmpty {
+                UserDefaults.standard.removeObject(forKey: "activeUsername")
+            } else {
+                UserDefaults.standard.set(active, forKey: "activeUsername")
+            }
+        }
+        if let tab = payload["lastTab"] as? String {
+            if tab.isEmpty {
+                UserDefaults.standard.removeObject(forKey: "lastTab")
+            } else {
+                UserDefaults.standard.set(tab, forKey: "lastTab")
+            }
+        }
+
+        // Streak days per account.
+        if let streaks = payload["streaks"] as? [String: [String]] {
+            for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(streakPrefix) {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+            for (username, days) in streaks {
+                UserDefaults.standard.set(days, forKey: "\(streakPrefix)\(username)")
+            }
+        }
+
+        // Custom font files.
+        if let fontFiles = payload["fontFiles"] as? [String: Data], !fontFiles.isEmpty {
+            try? FileManager.default.createDirectory(at: fontsFolder, withIntermediateDirectories: true)
+            for (name, data) in fontFiles {
+                let safeName = (name as NSString).lastPathComponent
+                guard !safeName.isEmpty else { continue }
+                let dest = fontsFolder.appendingPathComponent(safeName)
+                try? data.write(to: dest, options: .atomic)
+                CTFontManagerRegisterFontsForURL(dest as CFURL, .persistent, nil)
+            }
         }
     }
 }

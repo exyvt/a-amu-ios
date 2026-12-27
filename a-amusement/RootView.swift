@@ -182,8 +182,12 @@ struct RootView: View {
             let data = try Data(contentsOf: url)
             try BackupManager.restore(from: data)
             auth.reloadSavedAccounts()
+            CustomFontStore.shared.reload()
+            if let active = UserDefaults.standard.string(forKey: "activeUsername") {
+                streaks.load(username: active, force: true)
+            }
             backupAlertTitle = "Restored"
-            backupAlertMessage = "Settings restored. Restart the app to apply all changes."
+            backupAlertMessage = "Settings, accounts, drafts and fonts restored."
         } catch {
             backupAlertTitle = "Could not restore"
             backupAlertMessage = error.localizedDescription

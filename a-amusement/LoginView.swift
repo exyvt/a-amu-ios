@@ -150,7 +150,7 @@ struct LoginView: View {
             .alert("Restored", isPresented: $restoreSuccess) {
                 Button("OK") {}
             } message: {
-                Text("Settings restored. Restart the app to apply all changes.")
+                Text("Settings, accounts, drafts and fonts restored.")
             }
             .alert("Could not restore", isPresented: $showRestoreError) {
                 Button("OK") {}
@@ -171,6 +171,7 @@ struct LoginView: View {
             let data = try Data(contentsOf: url)
             try BackupManager.restore(from: data)
             auth.reloadSavedAccounts()
+            CustomFontStore.shared.reload()
             restoreError = ""
             restoreSuccess = true
         } catch {

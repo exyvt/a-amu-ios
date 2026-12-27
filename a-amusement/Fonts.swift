@@ -72,6 +72,11 @@ final class CustomFontStore: ObservableObject {
         registerAll()
     }
 
+    func reload() {
+        load()
+        registerAll()
+    }
+
     private func load() {
         if let data = UserDefaults.standard.data(forKey: key),
            let list = try? JSONDecoder().decode([CustomFont].self, from: data) {

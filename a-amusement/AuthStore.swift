@@ -106,7 +106,11 @@ final class AuthStore: ObservableObject {
 
     func reloadSavedAccounts() {
         loadSavedAccounts()
-        if token == nil, let first = savedAccounts.first {
+        isGuest = UserDefaults.standard.bool(forKey: "guestMode")
+        if let active = UserDefaults.standard.string(forKey: "activeUsername"),
+           savedAccounts.contains(where: { $0.username == active }) {
+            switchAccount(to: active)
+        } else if let first = savedAccounts.first {
             switchAccount(to: first.username)
         }
     }
