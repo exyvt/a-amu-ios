@@ -19,6 +19,7 @@ struct FeedView: View {
     @State private var openedTag: String?
     @State private var openedPost: APIPost?
     @State private var commentPost: APIPost?
+    @State private var showNewPost = false
     @AppStorage("theme") private var theme: AppTheme = .blue
     @AppStorage("hapticsEnabled") private var haptics = true
     @AppStorage("postCornerRadius") private var cardRadius: Double = 16
@@ -112,32 +113,29 @@ struct FeedView: View {
                     .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
                     .lineLimit(1)
             }
-            if !duoNav.isDuo {
-                ToolbarItem(placement: .topBarLeading) {
-                    if auth.isLoggedIn {
-                        Button { duoNav.showNotifications = true } label: {
-                            ZStack(alignment: .topTrailing) {
-                                Image(systemName: duoNav.unread > 0 ? "bell.badge.fill" : "bell")
-                                if duoNav.unread > 0 {
-                                    Text(duoNav.unread > 99 ? "99+" : "\(duoNav.unread)")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 4)
-                                        .padding(.vertical, 1)
-                                        .background(Capsule().fill(.red))
-                                        .offset(x: 10, y: -8)
-                                }
-                            }
-                        }
-                        .accessibilityLabel("Notifications")
-                        .tint(theme.color)
+            ToolbarItem(placement: .topBarLeading) {
+                if auth.isLoggedIn {
+                    Button { duoNav.showNotifications = true } label: {
+                        Image(systemName: "bell")
                     }
+                    .accessibilityLabel("Notifications")
+                    .tint(theme.color)
+                    .badge(duoNav.unread)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { duoNav.showSearch = true } label: {
-                        Image(systemName: "magnifyingglass")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { duoNav.showSearch = true } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .accessibilityLabel("Search and trends")
+                .tint(theme.color)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                if auth.isLoggedIn {
+                    Button { showNewPost = true } label: {
+                        Image(systemName: "plus")
                     }
-                    .accessibilityLabel("Search and trends")
+                    .accessibilityLabel("New post")
                     .tint(theme.color)
                 }
             }
@@ -160,6 +158,9 @@ struct FeedView: View {
         }
         .navigationDestination(isPresented: $duoNav.showSearch) {
             SearchView()
+        }
+        .fullScreenCover(isPresented: $showNewPost) {
+            NewPostView().environmentObject(auth)
         }
         .fullScreenCover(item: $commentPost) { post in
             CommentComposerView(post: post)
