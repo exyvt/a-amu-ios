@@ -41,6 +41,22 @@ struct MainTabView: View {
     var body: some View {
         GeometryReader { proxy in
             let duo = DeviceLayout.isDuo(size: proxy.size, insets: proxy.safeAreaInsets)
+            // On iPhone Duo the camera and status bar live in an occlusion region
+            // (an 84 x ~174 strip on the trailing edge). The rail must sit below
+            // that strip, not inside it, so read the region instead of guessing.
+            let statusStripFrame: CGRect? = {
+                if #available(iOS 27.1, *), duo {
+                    return statusStripRegion(proxy: proxy)
+                }
+                return nil
+            }()
+            let railTop: CGFloat = statusStripFrame.map { $0.maxY + 4 } ?? 174
+            let railTrailing: CGFloat = {
+                guard let f = statusStripFrame else { return 20 }
+                let stripCenterX = f.midX
+                let railWidth: CGFloat = 56
+                return max(0, proxy.size.width - (stripCenterX + railWidth / 2))
+            }()
             ZStack {
                 AccentGradientBackground()
 
@@ -58,8 +74,8 @@ struct MainTabView: View {
                 if duo {
                     duoRail
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(.top, 84)
-                        .padding(.trailing, 4)
+                        .padding(.top, railTop)
+                        .padding(.trailing, railTrailing)
                 } else {
                     tabBar
                         .readableWidth(620)
@@ -185,7 +201,7 @@ struct MainTabView: View {
             duoPlusItem
             duoMeItem
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 4)
         .padding(.horizontal, 6)
         .glassEffect(.clear, in: .rect(cornerRadius: 28, style: .continuous))
     }
@@ -279,6 +295,14 @@ struct MainTabView: View {
             if haptics { Haptics.impact(.medium) }
             showSwitcher = true
         }
+    }
+
+    @available(iOS 27.1, *)
+    private func statusStripRegion(proxy: GeometryProxy) -> CGRect? {
+        let regions = proxy.reservedRegions(kind: .occlusion)
+        return regions.max(by: {
+            $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height
+        })?.frame
     }
 
     private func openSearch() {
