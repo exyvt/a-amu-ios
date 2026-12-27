@@ -51,7 +51,9 @@ struct MainTabView: View {
                 return (nil, nil)
             }()
             let railTop: CGFloat = frames.strip.map { $0.maxY + 4 } ?? 174
-            let railTrailing: CGFloat = 24
+            // Align the rail to the actual camera hole (399.7 pt) so it does not
+            // extend to the left of the camera.
+            let railTrailing: CGFloat = 466 - (399.7 + 48)
             ZStack {
                 AccentGradientBackground()
 
