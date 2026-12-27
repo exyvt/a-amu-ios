@@ -18,10 +18,8 @@ struct LoginView: View {
     @Environment(\.colorScheme) private var scheme
 
     @State private var showRestorePicker = false
-    @State private var restoreURL: URL?
-    @State private var showRestoreSheet = false
-    @State private var restorePassphrase = BackupPassphraseStore.load() ?? ""
     @State private var restoreError = ""
+    @State private var showRestoreError = false
     @State private var restoreSuccess = false
 
     enum Mode: String, CaseIterable, Identifiable {
@@ -143,40 +141,21 @@ struct LoginView: View {
             .navigationBarHidden(true)
             .fileImporter(isPresented: $showRestorePicker, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
                 if case .success(let urls) = result, let url = urls.first {
-                    restoreURL = url
-                    showRestoreSheet = true
-                }
-            }
-            .sheet(isPresented: $showRestoreSheet) {
-                NavigationStack {
-                    Form {
-                        SecureField("Passphrase", text: $restorePassphrase)
-                        if !restoreError.isEmpty {
-                            Text(restoreError).foregroundStyle(.red)
-                        }
-                        Button("Restore") { performRestore() }
-                            .frame(maxWidth: .infinity, alignment: .center)
-                    }
-                    .navigationTitle("Restore backup")
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") {
-                                showRestoreSheet = false
-                                restoreError = ""
-                            }
-                        }
-                    }
-                    .onAppear {
-                        if restorePassphrase.isEmpty {
-                            restorePassphrase = BackupPassphraseStore.load() ?? ""
-                        }
-                    }
+                    performRestore(from: url)
+                } else if case .failure(let error) = result {
+                    restoreError = error.localizedDescription
+                    showRestoreError = true
                 }
             }
             .alert("Restored", isPresented: $restoreSuccess) {
                 Button("OK") {}
             } message: {
                 Text("Settings restored. Restart the app to apply all changes.")
+            }
+            .alert("Could not restore", isPresented: $showRestoreError) {
+                Button("OK") {}
+            } message: {
+                Text(restoreError)
             }
         }
         .tint(theme.color)
@@ -185,19 +164,18 @@ struct LoginView: View {
         }
     }
 
-    private func performRestore() {
-        guard let url = restoreURL else { return }
+    private func performRestore(from url: URL) {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         do {
             let data = try Data(contentsOf: url)
-            try BackupManager.restore(from: data, passphrase: restorePassphrase)
+            try BackupManager.restore(from: data)
             auth.reloadSavedAccounts()
             restoreError = ""
-            showRestoreSheet = false
             restoreSuccess = true
         } catch {
             restoreError = error.localizedDescription
+            showRestoreError = true
         }
     }
 

@@ -99,17 +99,14 @@ struct SettingsView: View {
     @State private var releaseChecking = false
     @State private var releaseStatus = ""
     @State private var revealEmail = false
-    @State private var showBackupSheet = false
-    @State private var backupPassphrase = ""
-    @State private var backupPassphraseConfirm = ""
-    @State private var backupError = ""
-    @State private var backupShareURL: URL?
-    @State private var showBackupShare = false
     @State private var showRestorePicker = false
-    @State private var restoreURL: URL?
-    @State private var showRestoreSheet = false
-    @State private var restorePassphrase = ""
+    @State private var backupData = Data()
+    @State private var backupFileName = "a-amusement-backup"
+    @State private var showBackupExporter = false
+    @State private var backupError = ""
+    @State private var showBackupError = false
     @State private var restoreError = ""
+    @State private var showRestoreError = false
     @State private var restoreSuccess = false
     @State private var showIconPicker = false
 
@@ -169,17 +166,23 @@ struct SettingsView: View {
             }
             .fileImporter(isPresented: $showRestorePicker, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
                 if case .success(let urls) = result, let url = urls.first {
-                    restoreURL = url
-                    showRestoreSheet = true
+                    performRestore(from: url)
+                } else if case .failure(let error) = result {
+                    restoreError = error.localizedDescription
+                    showRestoreError = true
                 }
             }
-            .sheet(isPresented: $showBackupSheet) { backupSheet }
-            .sheet(isPresented: $showBackupShare) {
-                if let url = backupShareURL {
-                    ActivityView(items: [url])
+            .fileExporter(
+                isPresented: $showBackupExporter,
+                document: BackupDocument(data: backupData),
+                contentType: .aamuBackup,
+                defaultFilename: backupFileName
+            ) { result in
+                if case .failure(let error) = result {
+                    backupError = error.localizedDescription
+                    showBackupError = true
                 }
             }
-            .sheet(isPresented: $showRestoreSheet) { restoreSheet }
             .sheet(isPresented: $showIconPicker) {
                 IconPickerView(selection: $feedTabIcon)
             }
@@ -187,6 +190,16 @@ struct SettingsView: View {
                 Button("OK") {}
             } message: {
                 Text("Settings restored. Restart the app to apply all changes.")
+            }
+            .alert("Could not restore", isPresented: $showRestoreError) {
+                Button("OK") {}
+            } message: {
+                Text(restoreError)
+            }
+            .alert("Backup", isPresented: $showBackupError) {
+                Button("OK") {}
+            } message: {
+                Text(backupError)
             }
             .onAppear {
                 customColor = Color(red: accentR, green: accentG, blue: accentB)
@@ -676,91 +689,31 @@ struct SettingsView: View {
         }
     }
 
-    private var backupSheet: some View {
-        NavigationStack {
-            Form {
-                SecureField("Passphrase", text: $backupPassphrase)
-                SecureField("Confirm passphrase", text: $backupPassphraseConfirm)
-                if !backupError.isEmpty {
-                    Text(backupError).foregroundStyle(.red)
-                }
-                Button("Create backup") { createBackup() }
-                    .frame(maxWidth: .infinity, alignment: .center)
-            }
-            .navigationTitle("Back up settings")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        showBackupSheet = false
-                        backupPassphrase = ""
-                        backupPassphraseConfirm = ""
-                        backupError = ""
-                    }
-                }
-            }
-        }
-    }
-
-    private var restoreSheet: some View {
-        NavigationStack {
-            Form {
-                SecureField("Passphrase", text: $restorePassphrase)
-                if !restoreError.isEmpty {
-                    Text(restoreError).foregroundStyle(.red)
-                }
-                Button("Restore") { performRestore() }
-                    .frame(maxWidth: .infinity, alignment: .center)
-            }
-            .navigationTitle("Restore backup")
-            .onAppear {
-                if restorePassphrase.isEmpty {
-                    restorePassphrase = BackupPassphraseStore.load() ?? ""
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        showRestoreSheet = false
-                        restorePassphrase = ""
-                        restoreError = ""
-                    }
-                }
-            }
-        }
-    }
-
     private func createBackup() {
-        let passphrase = BackupPassphraseStore.generate()
-        BackupPassphraseStore.save(passphrase)
         do {
-            let data = try BackupManager.makeBackup(passphrase: passphrase)
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("a-amusement-backup.aamubackup")
-            try data.write(to: url)
-            backupShareURL = url
-            showBackupSheet = false
-            showBackupShare = true
-            backupPassphrase = passphrase
-            backupPassphraseConfirm = ""
-            backupError = ""
+            backupData = try BackupManager.makeBackup()
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd"
+            backupFileName = "a-amusement-backup-\(formatter.string(from: Date())).aamubackup"
+            showBackupExporter = true
         } catch {
             backupError = error.localizedDescription
+            showBackupError = true
         }
     }
 
-    private func performRestore() {
-        guard let url = restoreURL else { return }
+    private func performRestore(from url: URL) {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         do {
             let data = try Data(contentsOf: url)
-            try BackupManager.restore(from: data, passphrase: restorePassphrase)
+            try BackupManager.restore(from: data)
             auth.reloadSavedAccounts()
             restoreError = ""
-            restorePassphrase = ""
-            showRestoreSheet = false
             restoreSuccess = true
         } catch {
             restoreError = error.localizedDescription
+            showRestoreError = true
         }
     }
 

@@ -17,6 +17,10 @@ struct RootView: View {
     @State private var welcomeName = ""
     @State private var welcomeAvatar: URL? = nil
     @State private var hadUser = false
+    @State private var pendingBackupURL: URL?
+    @State private var backupAlertTitle = ""
+    @State private var backupAlertMessage = ""
+    @State private var showBackupAlert = false
     @StateObject private var network = NetworkMonitor.shared
     @AppStorage("pollIntervalMinutes") private var pollInterval: Int = 1
 
@@ -141,5 +145,49 @@ struct RootView: View {
                 Task { await auth.restoreSessionIfNeeded() }
             }
         }
+        .onOpenURL { url in
+            pendingBackupURL = url
+        }
+        .confirmationDialog(
+            "Restore this backup?",
+            isPresented: Binding(
+                get: { pendingBackupURL != nil },
+                set: { if !$0 { pendingBackupURL = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Restore and overwrite", role: .destructive) {
+                if let url = pendingBackupURL {
+                    pendingBackupURL = nil
+                    restoreBackup(from: url)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                pendingBackupURL = nil
+            }
+        } message: {
+            Text("This replaces your current settings, saved accounts and drafts with the backup.")
+        }
+        .alert(backupAlertTitle, isPresented: $showBackupAlert) {
+            Button("OK") {}
+        } message: {
+            Text(backupAlertMessage)
+        }
+    }
+
+    private func restoreBackup(from url: URL) {
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try Data(contentsOf: url)
+            try BackupManager.restore(from: data)
+            auth.reloadSavedAccounts()
+            backupAlertTitle = "Restored"
+            backupAlertMessage = "Settings restored. Restart the app to apply all changes."
+        } catch {
+            backupAlertTitle = "Could not restore"
+            backupAlertMessage = error.localizedDescription
+        }
+        showBackupAlert = true
     }
 }
