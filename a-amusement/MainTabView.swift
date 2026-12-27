@@ -3,11 +3,13 @@
 //  a-amusement
 //
 
+import Combine
 import SwiftUI
 import UIKit
 
 struct MainTabView: View {
     @EnvironmentObject var auth: AuthStore
+    @StateObject private var duoNav = DuoNav()
     @State private var showNewPost = false
     @State private var showSwitcher = false
     @State private var tab: Tab = .feed
@@ -37,21 +39,43 @@ struct MainTabView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            AccentGradientBackground()
+        GeometryReader { proxy in
+            let duo = DeviceLayout.isDuo(size: proxy.size, insets: proxy.safeAreaInsets)
+            ZStack {
+                AccentGradientBackground()
 
-            Group {
-                switch tab {
-                case .feed:
-                    NavigationStack { FeedView() }
-                case .me:
-                    NavigationStack { MeView() }
+                Group {
+                    switch tab {
+                    case .feed:
+                        NavigationStack { FeedView() }
+                    case .me:
+                        NavigationStack { MeView() }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.trailing, duo ? 68 : 0)
+
+                if duo {
+                    duoRail
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(.top, 84)
+                        .padding(.trailing, 4)
+                } else {
+                    tabBar
+                        .readableWidth(620)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            tabBar
-                .readableWidth(620)
+            .environmentObject(duoNav)
+            .onAppear {
+                duoNav.isDuo = duo
+                if rememberLastTab, let raw = UserDefaults.standard.string(forKey: "lastTab"), let t = Tab(rawValue: raw) {
+                    tab = t
+                }
+            }
+            .onChange(of: duo) { _, value in
+                duoNav.isDuo = value
+            }
         }
         .fullScreenCover(isPresented: $showNewPost) {
             NewPostView()
@@ -61,6 +85,14 @@ struct MainTabView: View {
             AccountSwitcherView()
                 .environmentObject(auth)
                 .presentationDetents([.medium])
+        }
+        .sheet(isPresented: $duoNav.showNotifications, onDismiss: { Task { await duoNav.refreshUnread(token: auth.token) } }) {
+            NotificationsView()
+                .environmentObject(auth)
+        }
+        .task { await duoNav.refreshUnread(token: auth.token) }
+        .onReceive(NotificationCenter.default.publisher(for: .notificationsChanged)) { _ in
+            Task { await duoNav.refreshUnread(token: auth.token) }
         }
     }
 
@@ -130,13 +162,133 @@ struct MainTabView: View {
         .glassEffect(.clear, in: .rect(cornerRadius: 36, style: .continuous))
         .padding(.horizontal)
         .padding(.bottom, 8)
-        .onAppear {
-            if rememberLastTab, let raw = UserDefaults.standard.string(forKey: "lastTab"), let t = Tab(rawValue: raw) {
-                tab = t
-            }
-        }
         .onDisappear {
             longPressTask?.cancel()
+        }
+    }
+
+    // MARK: - Duo side rail
+
+    private var duoRail: some View {
+        VStack(spacing: 2) {
+            duoIconButton(icon: "magnifyingglass", label: "Search and trends") {
+                openSearch()
+            }
+            duoIconButton(icon: duoNav.unread > 0 ? "bell.badge.fill" : "bell", label: "Notifications", badge: duoNav.unread) {
+                duoNav.showNotifications = true
+            }
+            Rectangle()
+                .fill(.secondary.opacity(0.25))
+                .frame(width: 24, height: 1)
+                .padding(.vertical, 4)
+            duoFeedItem
+            duoPlusItem
+            duoMeItem
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 6)
+        .glassEffect(.clear, in: .rect(cornerRadius: 28, style: .continuous))
+    }
+
+    private func duoIconButton(icon: String, label: String, badge: Int = 0, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(theme.color)
+                    .frame(width: 44, height: 44)
+                if badge > 0 {
+                    Text(badge > 99 ? "99+" : "\(badge)")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(.red))
+                        .offset(x: 0, y: 2)
+                }
+            }
+            .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private var duoFeedItem: some View {
+        let icon = feedTabIcon == "house" ? (tab == .feed ? "house.fill" : "house") : feedTabIcon
+        return Button { selectTab(.feed) } label: {
+            VStack(spacing: 2) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(height: 24)
+                if tabBarLabels {
+                    Text(feedTabLabel)
+                        .font(tabBarFont.font(size: 9 * tabFontScale, weight: .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .foregroundStyle(tab == .feed ? theme.color : Color.secondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(feedTabLabel)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var duoPlusItem: some View {
+        Button { openNewPost() } label: {
+            Image(systemName: "plus")
+                .font(.title3.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(theme.color))
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("New post")
+    }
+
+    private var duoMeItem: some View {
+        Button { selectTab(.me) } label: {
+            VStack(spacing: 2) {
+                Group {
+                    if let u = auth.user {
+                        AsyncImage(url: u.avatarURL) { img in img.resizable().scaledToFill() } placeholder: { Circle().fill(.gray.opacity(0.3)) }
+                            .frame(width: 24, height: 24).clipShape(Circle())
+                    } else {
+                        Image(systemName: "person")
+                            .font(.system(size: 20, weight: .semibold))
+                            .frame(height: 24)
+                    }
+                }
+                .frame(height: 24)
+                if tabBarLabels {
+                    Text("Me")
+                        .font(tabBarFont.font(size: 9 * tabFontScale, weight: .medium))
+                        .lineLimit(1)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .foregroundStyle(tab == .me ? theme.color : Color.secondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Me")
+        .accessibilityHint("Long press to switch account")
+        .onLongPressGesture {
+            if haptics { Haptics.impact(.medium) }
+            showSwitcher = true
+        }
+    }
+
+    private func openSearch() {
+        if tab != .feed {
+            selectTab(.feed)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                duoNav.showSearch = true
+            }
+        } else {
+            duoNav.showSearch = true
         }
     }
 

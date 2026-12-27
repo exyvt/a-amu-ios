@@ -173,10 +173,6 @@ struct PostDetailView: View {
                 .environmentObject(auth)
         }
         .confirmationDialog("Share post", isPresented: $showShareDialog, titleVisibility: .visible) {
-            Button("Share link") {
-                let url = post.url.flatMap { URL(string: $0) } ?? URL(string: "https://app.a-amu.uk/posts/\(post.id)") ?? URLHelper.site
-                sharePayload = SharePayload(items: [url])
-            }
             Button("Copy text") {
                 UIPasteboard.general.string = post.content
             }

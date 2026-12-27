@@ -44,12 +44,6 @@ struct PostRowView: View {
     @State private var likeBurst = 0
     @State private var repostBurst = 0
 
-    private var shareURL: URL {
-        if let raw = post.url, let url = URL(string: raw) { return url }
-        if let url = URL(string: "https://app.a-amu.uk/posts/\(post.id)") { return url }
-        return URLHelper.site
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: compactCards ? 6 : 8) {
             if showRepostedBy, let rb = post.reposted_by {
@@ -192,9 +186,6 @@ struct PostRowView: View {
             }
         }
         .confirmationDialog("Share post", isPresented: $showShareDialog, titleVisibility: .visible) {
-            Button("Share link") {
-                sharePayload = SharePayload(items: [shareURL])
-            }
             Button("Copy text") {
                 UIPasteboard.general.string = post.content
             }
