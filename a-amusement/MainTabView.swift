@@ -44,19 +44,14 @@ struct MainTabView: View {
             // On iPhone Duo the camera and status bar live in an occlusion region
             // (an 84 x ~174 strip on the trailing edge). The rail must sit below
             // that strip, not inside it, so read the region instead of guessing.
-            let statusStripFrame: CGRect? = {
+            let frames: (strip: CGRect?, camera: CGRect?) = {
                 if #available(iOS 27.1, *), duo {
-                    return statusStripRegion(proxy: proxy)
+                    return duoOcclusionFrames(proxy: proxy)
                 }
-                return nil
+                return (nil, nil)
             }()
-            let railTop: CGFloat = statusStripFrame.map { $0.maxY + 4 } ?? 174
-            let railTrailing: CGFloat = {
-                guard let f = statusStripFrame else { return 20 }
-                let stripCenterX = f.midX
-                let railWidth: CGFloat = 56
-                return max(0, proxy.size.width - (stripCenterX + railWidth / 2))
-            }()
+            let railTop: CGFloat = frames.strip.map { $0.maxY + 4 } ?? 174
+            let railTrailing: CGFloat = 24
             ZStack {
                 AccentGradientBackground()
 
@@ -202,7 +197,7 @@ struct MainTabView: View {
             duoMeItem
         }
         .padding(.vertical, 4)
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 2)
         .glassEffect(.clear, in: .rect(cornerRadius: 28, style: .continuous))
     }
 
@@ -298,11 +293,15 @@ struct MainTabView: View {
     }
 
     @available(iOS 27.1, *)
-    private func statusStripRegion(proxy: GeometryProxy) -> CGRect? {
+    private func duoOcclusionFrames(proxy: GeometryProxy) -> (strip: CGRect?, camera: CGRect?) {
         let regions = proxy.reservedRegions(kind: .occlusion)
-        return regions.max(by: {
+        let strip = regions.max(by: {
             $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height
         })?.frame
+        let camera = regions.min(by: {
+            $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height
+        })?.frame
+        return (strip, camera)
     }
 
     private func openSearch() {
