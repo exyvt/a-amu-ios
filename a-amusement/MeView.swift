@@ -11,7 +11,6 @@ struct MeView: View {
     @State private var showSettings = false
     @State private var showProfile = false
     @State private var showStreak = false
-    @State private var showSwitcher = false
     @State private var openedProfile: String?
     @AppStorage("theme") private var theme: AppTheme = .blue
     @AppStorage("showStreakBar") private var showStreakBar = true
@@ -61,18 +60,6 @@ struct MeView: View {
                     Text("Me")
                         .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSwitcher = true } label: {
-                        Image(systemName: "person.2")
-                    }
-                    .accessibilityLabel("Switch account")
-                    .tint(theme.color)
-                }
-            }
-            .sheet(isPresented: $showSwitcher) {
-                AccountSwitcherView()
-                    .environmentObject(auth)
-                    .presentationDetents([.medium])
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView().environmentObject(auth)

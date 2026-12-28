@@ -9,7 +9,6 @@ import UIKit
 
 struct FeedView: View {
     @EnvironmentObject var auth: AuthStore
-    @EnvironmentObject var duoNav: DuoNav
     @State private var posts: [APIPost] = []
     @State private var cursor: String?
     @State private var loading = false
@@ -19,7 +18,9 @@ struct FeedView: View {
     @State private var openedTag: String?
     @State private var openedPost: APIPost?
     @State private var commentPost: APIPost?
-    @State private var showNewPost = false
+    @State private var showNotifications = false
+    @State private var showSearch = false
+    @State private var unread = 0
     @AppStorage("theme") private var theme: AppTheme = .blue
     @AppStorage("hapticsEnabled") private var haptics = true
     @AppStorage("postCornerRadius") private var cardRadius: Double = 16
@@ -115,37 +116,42 @@ struct FeedView: View {
             }
             ToolbarItem(placement: .topBarLeading) {
                 if auth.isLoggedIn {
-                    Button { duoNav.showNotifications = true } label: {
-                        Image(systemName: "bell")
+                    Button { showNotifications = true } label: {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: unread > 0 ? "bell.badge.fill" : "bell")
+                            if unread > 0 {
+                                Text(unread > 99 ? "99+" : "\(unread)")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 1)
+                                    .background(Capsule().fill(.red))
+                                    .offset(x: 10, y: -8)
+                            }
+                        }
                     }
                     .accessibilityLabel("Notifications")
                     .tint(theme.color)
-                    .badge(duoNav.unread)
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { duoNav.showSearch = true } label: {
+                Button { showSearch = true } label: {
                     Image(systemName: "magnifyingglass")
                 }
                 .accessibilityLabel("Search and trends")
                 .tint(theme.color)
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                if auth.isLoggedIn {
-                    Button { showNewPost = true } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel("New post")
-                    .tint(theme.color)
-                }
-            }
         }
         .refreshable { await reload() }
         .task {
             await reload()
+            await loadUnread()
         }
         .onReceive(NotificationCenter.default.publisher(for: .newPostCreated)) { _ in
             Task { await reload() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .notificationsChanged)) { _ in
+            Task { await loadUnread() }
         }
         .navigationDestination(item: $openedProfile) { username in
             ProfileView(username: username)
@@ -156,11 +162,12 @@ struct FeedView: View {
         .navigationDestination(item: $openedTag) { tag in
             SearchView(initialQuery: tag)
         }
-        .navigationDestination(isPresented: $duoNav.showSearch) {
+        .navigationDestination(isPresented: $showSearch) {
             SearchView()
         }
-        .fullScreenCover(isPresented: $showNewPost) {
-            NewPostView().environmentObject(auth)
+        .sheet(isPresented: $showNotifications, onDismiss: { Task { await loadUnread() } }) {
+            NotificationsView()
+                .environmentObject(auth)
         }
         .fullScreenCover(item: $commentPost) { post in
             CommentComposerView(post: post)
@@ -196,6 +203,16 @@ struct FeedView: View {
         } catch {
             self.error = error.localizedDescription
             hasMore = false
+        }
+    }
+
+    private func loadUnread() async {
+        guard auth.isLoggedIn, let t = auth.token else {
+            unread = 0
+            return
+        }
+        if let r = try? await APIClient.notifications(token: t, limit: 1) {
+            unread = r.unread
         }
     }
 
