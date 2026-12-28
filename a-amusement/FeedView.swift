@@ -113,32 +113,30 @@ struct FeedView: View {
                     .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
                     .lineLimit(1)
             }
-            if !duoNav.isDuo {
-                ToolbarItem(placement: .topBarLeading) {
-                    if auth.isLoggedIn {
-                        Button { duoNav.showNotifications = true } label: {
-                            Image(systemName: "bell")
-                        }
-                        .accessibilityLabel("Notifications")
-                        .tint(theme.color)
-                        .badge(duoNav.unread)
+            ToolbarItem(placement: .topBarLeading) {
+                if auth.isLoggedIn {
+                    Button { duoNav.showNotifications = true } label: {
+                        Image(systemName: "bell")
                     }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { duoNav.showSearch = true } label: {
-                        Image(systemName: "magnifyingglass")
-                    }
-                    .accessibilityLabel("Search and trends")
+                    .accessibilityLabel("Notifications")
                     .tint(theme.color)
+                    .badge(duoNav.unread)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    if auth.isLoggedIn {
-                        Button { showNewPost = true } label: {
-                            Image(systemName: "plus")
-                        }
-                        .accessibilityLabel("New post")
-                        .tint(theme.color)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { duoNav.showSearch = true } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .accessibilityLabel("Search and trends")
+                .tint(theme.color)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                if auth.isLoggedIn {
+                    Button { showNewPost = true } label: {
+                        Image(systemName: "plus")
                     }
+                    .accessibilityLabel("New post")
+                    .tint(theme.color)
                 }
             }
         }
