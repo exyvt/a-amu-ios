@@ -8,6 +8,7 @@ import Foundation
 
 @MainActor
 final class DuoNav: ObservableObject {
+    @Published var isDuo = false
     @Published var showSearch = false
     @Published var showNotifications = false
     @Published var unread = 0
