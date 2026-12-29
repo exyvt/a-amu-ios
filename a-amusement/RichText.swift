@@ -8,7 +8,7 @@ import Foundation
 enum RichText {
     /// Turns `@username`, `#hashtag`, and `http(s)://` links into tappable links.
     /// Mentions and tags use the `aamu://` scheme.
-    static func attributed(_ content: String) -> AttributedString {
+    static func attributed(_ content: String, hidingLinks: Bool = false) -> AttributedString {
         let pattern = "(?<![A-Za-z0-9_])(?:([@#][A-Za-z0-9_]+)|(https?://\\S+))"
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             return AttributedString(content)
@@ -32,19 +32,23 @@ enum RichText {
                 }
                 out.append(run)
             } else if let urlRange = Range(m.range(at: 2), in: content) {
-                var urlText = String(content[urlRange])
-                var trailing = ""
-                while let ch = urlText.last, ".,;:!?)]}".contains(ch) {
-                    trailing.insert(ch, at: trailing.startIndex)
-                    urlText.removeLast()
-                }
-                var run = AttributedString(urlText)
-                if let url = URL(string: urlText) {
-                    run.link = url
-                }
-                out.append(run)
-                if !trailing.isEmpty {
-                    out.append(AttributedString(trailing))
+                if hidingLinks {
+                    // Skip the link entirely when an embed is active.
+                } else {
+                    var urlText = String(content[urlRange])
+                    var trailing = ""
+                    while let ch = urlText.last, ".,;:!?)]}".contains(ch) {
+                        trailing.insert(ch, at: trailing.startIndex)
+                        urlText.removeLast()
+                    }
+                    var run = AttributedString(urlText)
+                    if let url = URL(string: urlText) {
+                        run.link = url
+                    }
+                    out.append(run)
+                    if !trailing.isEmpty {
+                        out.append(AttributedString(trailing))
+                    }
                 }
             }
             last = m.range.location + m.range.length

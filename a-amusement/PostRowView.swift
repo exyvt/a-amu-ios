@@ -44,6 +44,12 @@ struct PostRowView: View {
     @State private var likeBurst = 0
     @State private var repostBurst = 0
 
+    private var hasEmbeddableLink: Bool {
+        guard let u = RichText.firstURL(in: post.content) else { return false }
+        let host = u.host?.lowercased() ?? ""
+        return host.contains("youtube.com") || host == "youtu.be" || host == "open.spotify.com" || host.contains("soundcloud.com")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: compactCards ? 6 : 8) {
             if showRepostedBy, let rb = post.reposted_by {
@@ -97,7 +103,7 @@ struct PostRowView: View {
                 }
             }
             if !post.content.isEmpty {
-                Text(RichText.attributed(post.content))
+                Text(RichText.attributed(post.content, hidingLinks: hasEmbeddableLink))
                     .font(postFont.font(size: 17 * fontScale))
                     .lineSpacing(lineSpacing)
                     .frame(maxWidth: .infinity, alignment: .leading)
