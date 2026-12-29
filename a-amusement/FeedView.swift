@@ -123,6 +123,8 @@ struct FeedView: View {
         }
         .navigationTitle(auth.user.map { "@\($0.username)" } ?? "Feed")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(auth.user.map { "@\($0.username)" } ?? "Feed")
@@ -130,6 +132,7 @@ struct FeedView: View {
                     .lineLimit(1)
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
+                HStack(spacing: 8) {
                 Button { showSearch = true } label: {
                     Image(systemName: "magnifyingglass")
                 }
@@ -152,6 +155,7 @@ struct FeedView: View {
                     }
                     .accessibilityLabel("Notifications")
                     .tint(theme.color)
+                }
                 }
             }
         }
