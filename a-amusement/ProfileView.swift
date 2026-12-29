@@ -152,16 +152,11 @@ struct ProfileView: View {
                     Text(u.display_name)
                         .font(.title2.weight(.bold))
                         .multilineTextAlignment(.center)
-                    if u.isAdmin {
+                    if let badge = u.verifiedBadge {
                         Image(systemName: "checkmark.seal.fill")
-                            .foregroundStyle(.blue)
+                            .foregroundStyle(badge == "staff" ? .purple : .blue)
                             .font(.title3)
-                            .accessibilityLabel("Admin")
-                    } else if u.isVerified {
-                        Image(systemName: "checkmark.seal.fill")
-                            .foregroundStyle(theme.color)
-                            .font(.title3)
-                            .accessibilityLabel("Verified")
+                            .accessibilityLabel(badge == "staff" ? "Staff" : "Verified")
                     }
                 }
                 Text("@\(u.username)")
@@ -302,7 +297,7 @@ struct ProfileView: View {
                 : try await APIClient.follow(token: t, username: username)
             isFollowing = r.following
             if var u = user {
-                u = APIUser(username: u.username, display_name: u.display_name, bio: u.bio, avatar_url: u.avatar_url, banner_url: u.banner_url, role: u.role, verified: u.verified, created_at: u.created_at, profile_url: u.profile_url, email: u.email, posts: u.posts, followers: r.followers, following: u.following, is_following: r.following)
+                u = APIUser(username: u.username, display_name: u.display_name, bio: u.bio, avatar_url: u.avatar_url, banner_url: u.banner_url, role: u.role, verified: u.verified, verified_badge: u.verifiedBadge, created_at: u.created_at, profile_url: u.profile_url, email: u.email, posts: u.posts, followers: r.followers, following: u.following, is_following: r.following)
                 user = u
             }
         } catch { }
@@ -372,8 +367,8 @@ struct FollowListView: View {
                             VStack(alignment: .leading) {
                                 HStack(spacing: 4) {
                                     Text(u.display_name).font(.subheadline.weight(.semibold))
-                                    if u.isVerified || u.isAdmin {
-                                        Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundStyle(u.isAdmin ? .blue : theme.color)
+                                    if let badge = u.verifiedBadge {
+                                        Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundStyle(badge == "staff" ? .purple : .blue)
                                     }
                                 }
                                 Text("@\(u.username)").font(.caption).foregroundStyle(.secondary)

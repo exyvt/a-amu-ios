@@ -84,10 +84,10 @@ struct PostSnapshotView: View {
                         Text(post.author.display_name)
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.black.opacity(0.88))
-                        if post.author.isVerified || post.author.isAdmin {
+                        if let badge = post.author.verifiedBadge {
                             Image(systemName: "checkmark.seal.fill")
                                 .font(.system(size: 12))
-                                .foregroundStyle(post.author.isAdmin ? Color.blue : accent)
+                                .foregroundStyle(badge == "staff" ? Color.purple : Color.blue)
                         }
                     }
                     Text("@\(post.author.username)")

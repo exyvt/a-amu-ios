@@ -102,10 +102,10 @@ struct NotificationsView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("@\(n.actor?.username ?? "someone")")
                         .font(.subheadline.weight(.semibold))
-                    if let a = n.actor, a.isVerified || a.isAdmin {
+                    if let a = n.actor, let badge = a.verifiedBadge {
                         Image(systemName: "checkmark.seal.fill")
                             .font(.caption2)
-                            .foregroundStyle(a.isAdmin ? .blue : theme.color)
+                            .foregroundStyle(badge == "staff" ? .purple : .blue)
                     }
                     Text(actionText(n.kind))
                         .font(.subheadline)

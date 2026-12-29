@@ -172,9 +172,9 @@ struct MeView: View {
             HStack(spacing: 6) {
                 Text(u.display_name)
                     .font(.title2.weight(.semibold))
-                if u.isVerified || u.isAdmin {
+                if let badge = u.verifiedBadge {
                     Image(systemName: "checkmark.seal.fill")
-                        .foregroundStyle(u.isAdmin ? .blue : theme.color)
+                        .foregroundStyle(badge == "staff" ? .purple : .blue)
                 }
             }
             Text("@\(u.username)")

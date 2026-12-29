@@ -66,8 +66,8 @@ struct PostDetailView: View {
                                 HStack(spacing: 4) {
                                     Text("@\(c.author.username)")
                                         .font(usernameFont.font(size: 12, weight: .semibold))
-                                    if c.author.isVerified || c.author.isAdmin {
-                                        Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundStyle(c.author.isAdmin ? .blue : theme.color)
+                                    if let badge = c.author.verifiedBadge {
+                                        Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundStyle(badge == "staff" ? .purple : .blue)
                                     }
                                 }
                                 Text(RichText.attributed(c.content))

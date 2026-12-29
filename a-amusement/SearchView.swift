@@ -115,8 +115,8 @@ struct SearchView: View {
                                                 VStack(alignment: .leading) {
                                                     HStack(spacing: 4) {
                                                         Text(u.display_name).font(.subheadline.weight(.semibold))
-                                                        if u.isVerified || u.isAdmin {
-                                                            Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundStyle(u.isAdmin ? .blue : theme.color)
+                                                        if let badge = u.verifiedBadge {
+                                                            Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundStyle(badge == "staff" ? .purple : .blue)
                                                         }
                                                     }
                                                     Text("@\(u.username)").font(.caption).foregroundStyle(.secondary)

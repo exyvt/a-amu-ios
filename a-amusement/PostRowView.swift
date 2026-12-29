@@ -77,11 +77,11 @@ struct PostRowView: View {
                         HStack(spacing: 4) {
                             Text(post.author.display_name)
                                 .font(usernameFont.font(size: 15 * usernameScale, weight: .semibold))
-                            if post.author.isVerified || post.author.isAdmin {
+                            if let badge = post.author.verifiedBadge {
                                 Image(systemName: "checkmark.seal.fill")
                                     .font(.caption)
-                                    .foregroundStyle(post.author.isAdmin ? .blue : theme.color)
-                                    .accessibilityLabel(post.author.isAdmin ? "Admin" : "Verified")
+                                    .foregroundStyle(badge == "staff" ? .purple : .blue)
+                                    .accessibilityLabel(badge == "staff" ? "Staff" : "Verified")
                             }
                         }
                     }

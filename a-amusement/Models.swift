@@ -29,6 +29,7 @@ struct APIUser: Codable, Identifiable, Hashable {
     let banner_url: String?
     let role: String?
     let verified: Bool?
+    let verified_badge: String?
     let created_at: String?
     let profile_url: String?
     let email: String?
@@ -43,6 +44,12 @@ struct APIUser: Codable, Identifiable, Hashable {
     var isFollowing: Bool { is_following ?? false }
     var isVerified: Bool { verified == true }
     var isAdmin: Bool { (role ?? "").lowercased().contains("admin") }
+    var verifiedBadge: String? {
+        if let b = verified_badge, !b.isEmpty { return b }
+        if isAdmin { return "staff" }
+        if isVerified { return "verified" }
+        return nil
+    }
 }
 
 struct APIPost: Codable, Identifiable, Hashable {
@@ -112,10 +119,17 @@ struct APINotificationActor: Codable, Hashable {
     let avatar_url: String?
     let profile_url: String?
     let verified: Bool?
+    let verified_badge: String?
     let role: String?
     var avatarURL: URL? { URLHelper.resolve(avatar_url) }
     var isVerified: Bool { verified == true }
     var isAdmin: Bool { (role ?? "").lowercased().contains("admin") }
+    var verifiedBadge: String? {
+        if let b = verified_badge, !b.isEmpty { return b }
+        if isAdmin { return "staff" }
+        if isVerified { return "verified" }
+        return nil
+    }
 }
 
 struct APINotification: Codable, Identifiable, Hashable {
