@@ -129,14 +129,12 @@ struct FeedView: View {
                     .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
                     .lineLimit(1)
             }
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { showSearch = true } label: {
                     Image(systemName: "magnifyingglass")
                 }
                 .accessibilityLabel("Search and trends")
                 .tint(theme.color)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
                 if auth.isLoggedIn {
                     Button { showNotifications = true } label: {
                         ZStack(alignment: .topTrailing) {
