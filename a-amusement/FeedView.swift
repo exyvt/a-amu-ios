@@ -121,44 +121,44 @@ struct FeedView: View {
                 }
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            HStack(spacing: 12) {
-                if auth.isLoggedIn {
-                    Button { showNotifications = true } label: {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: unread > 0 ? "bell.badge.fill" : "bell")
-                                .font(.system(size: 18, weight: .semibold))
-                            if unread > 0 {
-                                Text(unread > 99 ? "99+" : "\(unread)")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 4)
-                                    .padding(.vertical, 1)
-                                    .background(Capsule().fill(.red))
-                                    .offset(x: 10, y: -8)
+        .navigationTitle(auth.user.map { "@\($0.username)" } ?? "Feed")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 12) {
+                    if auth.isLoggedIn {
+                        Button { showNotifications = true } label: {
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: unread > 0 ? "bell.badge.fill" : "bell")
+                                if unread > 0 {
+                                    Text(unread > 99 ? "99+" : "\(unread)")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 4)
+                                        .padding(.vertical, 1)
+                                        .background(Capsule().fill(.red))
+                                        .offset(x: 10, y: -8)
+                                }
                             }
                         }
+                        .accessibilityLabel("Notifications")
+                        .tint(theme.color)
+                        .buttonStyle(.glass)
                     }
-                    .accessibilityLabel("Notifications")
+                    Spacer()
+                    Text(auth.user.map { "@\($0.username)" } ?? "Feed")
+                        .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
+                        .lineLimit(1)
+                    Spacer()
+                    Button { showSearch = true } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                    .accessibilityLabel("Search and trends")
                     .tint(theme.color)
+                    .buttonStyle(.glass)
                 }
-                Spacer()
-                Text(auth.user.map { "@\($0.username)" } ?? "Feed")
-                    .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
-                    .lineLimit(1)
-                    .foregroundStyle(.white)
-                Spacer()
-                Button { showSearch = true } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18, weight: .semibold))
-                }
-                .accessibilityLabel("Search and trends")
-                .tint(theme.color)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(.ultraThinMaterial)
         }
         .refreshable { await reload() }
         .task {
