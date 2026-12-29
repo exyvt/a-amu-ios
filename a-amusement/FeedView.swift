@@ -25,13 +25,25 @@ struct FeedView: View {
     @AppStorage("hapticsEnabled") private var haptics = true
     @AppStorage("postCornerRadius") private var cardRadius: Double = 16
     @AppStorage("feedPageSize") private var pageSize: Int = 20
+    @State private var feedMode: String = "global"
     @AppStorage("titleFont") private var titleFont: FontChoice = .system
     @AppStorage("titleFontScale") private var titleFontScale: Double = 1.0
 
     var body: some View {
         ZStack {
             AccentGradientBackground()
-            Group {
+            VStack(spacing: 0) {
+                if auth.isLoggedIn {
+                    Picker("Feed", selection: $feedMode) {
+                        Text("Global").tag("global")
+                        Text("Following").tag("following")
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+                    .onChange(of: feedMode) { _, _ in Task { await reload() } }
+                }
+                Group {
                 if posts.isEmpty && loading {
                     ProgressView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -104,6 +116,7 @@ struct FeedView: View {
                     .scrollContentBackground(.hidden)
                     .readableWidth(860)
                 }
+            }
             }
         }
         .navigationTitle(auth.user.map { "@\($0.username)" } ?? "Feed")
@@ -196,7 +209,7 @@ struct FeedView: View {
         loading = true
         defer { loading = false }
         do {
-            let r = try await APIClient.feed(limit: pageSize, cursor: cursor)
+            let r = try await APIClient.feed(limit: pageSize, cursor: cursor, following: feedMode == "following", token: auth.token)
             posts.append(contentsOf: r.posts)
             cursor = r.next
             hasMore = r.next != nil

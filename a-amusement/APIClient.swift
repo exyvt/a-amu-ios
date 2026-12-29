@@ -115,11 +115,12 @@ struct APIClient {
 
     // MARK: - feed
 
-    static func feed(limit: Int = 20, cursor: String? = nil, username: String? = nil) async throws -> (posts: [APIPost], next: String?) {
+    static func feed(limit: Int = 20, cursor: String? = nil, username: String? = nil, following: Bool = false, token: String? = nil) async throws -> (posts: [APIPost], next: String?) {
         var path = "posts?limit=\(limit)"
         if let u = username { path += "&username=\(u)" }
+        if following { path += "&following=1" }
         if let c = cursor { path += "&cursor=\(c.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? c)" }
-        let data = try await data(for: makeRequest(path: path, method: "GET", token: nil))
+        let data = try await data(for: makeRequest(path: path, method: "GET", token: token))
         let r = try json(PostsResponse.self, from: data)
         guard r.ok else { throw APIError.badStatus(400, r.error) }
         return (r.posts ?? [], r.next_cursor)
