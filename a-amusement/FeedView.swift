@@ -129,32 +129,32 @@ struct FeedView: View {
                     .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
                     .lineLimit(1)
             }
-            ToolbarItem(placement: .topBarLeading) {
-                if auth.isLoggedIn {
-                    Button { showNotifications = true } label: {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: unread > 0 ? "bell.badge.fill" : "bell")
-                            if unread > 0 {
-                                Text(unread > 99 ? "99+" : "\(unread)")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 4)
-                                    .padding(.vertical, 1)
-                                    .background(Capsule().fill(.red))
-                                    .offset(x: 10, y: -8)
+            ToolbarItem(placement: .topBarTrailing) {
+                VStack(spacing: 6) {
+                    Button { showSearch = true } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                    .accessibilityLabel("Search and trends")
+                    .tint(theme.color)
+                    if auth.isLoggedIn {
+                        Button { showNotifications = true } label: {
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: unread > 0 ? "bell.badge.fill" : "bell")
+                                if unread > 0 {
+                                    Text(unread > 99 ? "99+" : "\(unread)")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 4)
+                                        .padding(.vertical, 1)
+                                        .background(Capsule().fill(.red))
+                                        .offset(x: 10, y: -8)
+                                }
                             }
                         }
+                        .accessibilityLabel("Notifications")
+                        .tint(theme.color)
                     }
-                    .accessibilityLabel("Notifications")
-                    .tint(theme.color)
                 }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showSearch = true } label: {
-                    Image(systemName: "magnifyingglass")
-                }
-                .accessibilityLabel("Search and trends")
-                .tint(theme.color)
             }
         }
         .refreshable { await reload() }
