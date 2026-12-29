@@ -152,11 +152,16 @@ struct ProfileView: View {
                     Text(u.display_name)
                         .font(.title2.weight(.bold))
                         .multilineTextAlignment(.center)
-                    if (u.role ?? "").lowercased().contains("admin") {
+                    if u.isAdmin {
                         Image(systemName: "checkmark.seal.fill")
                             .foregroundStyle(.blue)
                             .font(.title3)
                             .accessibilityLabel("Admin")
+                    } else if u.isVerified {
+                        Image(systemName: "checkmark.seal.fill")
+                            .foregroundStyle(theme.color)
+                            .font(.title3)
+                            .accessibilityLabel("Verified")
                     }
                 }
                 Text("@\(u.username)")
@@ -347,6 +352,7 @@ struct ProfileView: View {
 struct FollowListView: View {
     let title: String
     let loader: () async throws -> [APIUser]
+    @AppStorage("theme") private var theme: AppTheme = .blue
     @State private var users: [APIUser] = []
     @State private var loading = true
     @Environment(\.dismiss) var dismiss
@@ -364,7 +370,12 @@ struct FollowListView: View {
                             AsyncImage(url: u.avatarURL) { img in img.resizable().scaledToFill() } placeholder: { Circle().fill(.gray.opacity(0.25)) }
                                 .frame(width: 36, height: 36).clipShape(Circle())
                             VStack(alignment: .leading) {
-                                Text(u.display_name).font(.subheadline.weight(.semibold))
+                                HStack(spacing: 4) {
+                                    Text(u.display_name).font(.subheadline.weight(.semibold))
+                                    if u.isVerified || u.isAdmin {
+                                        Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundStyle(u.isAdmin ? .blue : theme.color)
+                                    }
+                                }
                                 Text("@\(u.username)").font(.caption).foregroundStyle(.secondary)
                             }
                         }

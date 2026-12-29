@@ -113,7 +113,12 @@ struct SearchView: View {
                                                 AsyncImage(url: u.avatarURL) { img in img.resizable().scaledToFill() } placeholder: { Circle().fill(.gray.opacity(0.25)) }
                                                     .frame(width: 40, height: 40).clipShape(Circle())
                                                 VStack(alignment: .leading) {
-                                                    Text(u.display_name).font(.subheadline.weight(.semibold))
+                                                    HStack(spacing: 4) {
+                                                        Text(u.display_name).font(.subheadline.weight(.semibold))
+                                                        if u.isVerified || u.isAdmin {
+                                                            Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundStyle(u.isAdmin ? .blue : theme.color)
+                                                        }
+                                                    }
                                                     Text("@\(u.username)").font(.caption).foregroundStyle(.secondary)
                                                 }
                                                 Spacer()

@@ -32,18 +32,7 @@ struct FeedView: View {
     var body: some View {
         ZStack {
             AccentGradientBackground()
-            VStack(spacing: 0) {
-                if auth.isLoggedIn {
-                    Picker("Feed", selection: $feedMode) {
-                        Text("Global").tag("global")
-                        Text("Following").tag("following")
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal)
-                    .padding(.vertical, 6)
-                    .onChange(of: feedMode) { _, _ in Task { await reload() } }
-                }
-                Group {
+            Group {
                 if posts.isEmpty && loading {
                     ProgressView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -76,6 +65,17 @@ struct FeedView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List {
+                        if auth.isLoggedIn {
+                            Picker("Feed", selection: $feedMode) {
+                                Text("Global").tag("global")
+                                Text("Following").tag("following")
+                            }
+                            .pickerStyle(.segmented)
+                            .padding(.vertical, 6)
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                            .onChange(of: feedMode) { _, _ in Task { await reload() } }
+                        }
                         ForEach(posts) { post in
                             PostRowView(post: post, onOpenProfile: { openedProfile = $0 }, onOpenTag: { openedTag = $0 }, onRepost: { p in Task { await toggleRepost(p) } }, onLike: { p in Task { await like(p) } }, onComment: { openComment($0) }, onOpen: { openedPost = post })
                                 .padding()
@@ -116,7 +116,6 @@ struct FeedView: View {
                     .scrollContentBackground(.hidden)
                     .readableWidth(860)
                 }
-            }
             }
         }
         .navigationTitle(auth.user.map { "@\($0.username)" } ?? "Feed")

@@ -80,9 +80,16 @@ struct PostSnapshotView: View {
                 .clipShape(Circle())
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(post.author.display_name)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.black.opacity(0.88))
+                    HStack(spacing: 4) {
+                        Text(post.author.display_name)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.black.opacity(0.88))
+                        if post.author.isVerified || post.author.isAdmin {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.system(size: 12))
+                                .foregroundStyle(post.author.isAdmin ? Color.blue : accent)
+                        }
+                    }
                     Text("@\(post.author.username)")
                         .font(.system(size: 12))
                         .foregroundStyle(Color.black.opacity(0.55))

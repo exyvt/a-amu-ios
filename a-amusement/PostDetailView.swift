@@ -63,8 +63,13 @@ struct PostDetailView: View {
                             }
                             .buttonStyle(.plain)
                             VStack(alignment: .leading) {
-                                Text("@\(c.author.username)")
-                                    .font(usernameFont.font(size: 12, weight: .semibold))
+                                HStack(spacing: 4) {
+                                    Text("@\(c.author.username)")
+                                        .font(usernameFont.font(size: 12, weight: .semibold))
+                                    if c.author.isVerified || c.author.isAdmin {
+                                        Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundStyle(c.author.isAdmin ? .blue : theme.color)
+                                    }
+                                }
                                 Text(RichText.attributed(c.content))
                                     .font(commentFont.font(size: 17 * commentScale))
                                     .frame(maxWidth: .infinity, alignment: .leading)

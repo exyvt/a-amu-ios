@@ -169,8 +169,14 @@ struct MeView: View {
 
     private func infoCard(_ u: APIUser) -> some View {
         VStack(spacing: 6) {
-            Text(u.display_name)
-                .font(.title2.weight(.semibold))
+            HStack(spacing: 6) {
+                Text(u.display_name)
+                    .font(.title2.weight(.semibold))
+                if u.isVerified || u.isAdmin {
+                    Image(systemName: "checkmark.seal.fill")
+                        .foregroundStyle(u.isAdmin ? .blue : theme.color)
+                }
+            }
             Text("@\(u.username)")
                 .foregroundStyle(.secondary)
             if showBio, let bio = u.bio, !bio.isEmpty {
