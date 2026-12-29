@@ -125,39 +125,25 @@ struct FeedView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                HStack(spacing: 12) {
-                    if auth.isLoggedIn {
-                        Button { showNotifications = true } label: {
-                            ZStack(alignment: .topTrailing) {
-                                Image(systemName: unread > 0 ? "bell.badge.fill" : "bell")
-                                if unread > 0 {
-                                    Text(unread > 99 ? "99+" : "\(unread)")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 4)
-                                        .padding(.vertical, 1)
-                                        .background(Capsule().fill(.red))
-                                        .offset(x: 10, y: -8)
-                                }
-                            }
-                        }
-                        .accessibilityLabel("Notifications")
-                        .tint(theme.color)
-                        .buttonStyle(.glass)
+                Text(auth.user.map { "@\($0.username)" } ?? "Feed")
+                    .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
+                    .lineLimit(1)
+            }
+            ToolbarItem(placement: .topBarLeading) {
+                if auth.isLoggedIn {
+                    Button { showNotifications = true } label: {
+                        Image(systemName: unread > 0 ? "bell.badge.fill" : "bell")
                     }
-                    Spacer()
-                    Text(auth.user.map { "@\($0.username)" } ?? "Feed")
-                        .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
-                        .lineLimit(1)
-                    Spacer()
-                    Button { showSearch = true } label: {
-                        Image(systemName: "magnifyingglass")
-                    }
-                    .accessibilityLabel("Search and trends")
+                    .accessibilityLabel("Notifications")
                     .tint(theme.color)
-                    .buttonStyle(.glass)
                 }
-                .frame(maxWidth: .infinity)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showSearch = true } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .accessibilityLabel("Search and trends")
+                .tint(theme.color)
             }
         }
         .refreshable { await reload() }
