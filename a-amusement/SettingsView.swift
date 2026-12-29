@@ -33,6 +33,7 @@ struct SettingsView: View {
     @AppStorage("notifyComments") private var notifyComments: Bool = true
     @AppStorage("notifyMentions") private var notifyMentions: Bool = true
     @AppStorage("notifyFollows") private var notifyFollows: Bool = true
+    @AppStorage("notificationMode") private var notificationMode: String = "everyone"
     @AppStorage("notificationPreview") private var notificationPreview: Bool = true
     @AppStorage("notificationSound") private var notificationSound: Bool = true
     @AppStorage("notificationBadge") private var notificationBadge: Bool = true
@@ -562,6 +563,12 @@ struct SettingsView: View {
                 Toggle("New followers", isOn: $notifyFollows)
             }
             .disabled(!notifyPosts)
+            Picker("Notification mode", selection: $notificationMode) {
+                Text("Everyone").tag("everyone")
+                Text("Follows").tag("follows")
+                Text("Only interactions").tag("interactions")
+                Text("All off").tag("all_off")
+            }
             Picker("Check for activity every", selection: $pollInterval) {
                 Text("1 min").tag(1)
                 Text("2 min").tag(2)
@@ -786,6 +793,7 @@ struct SettingsView: View {
         notifyComments = true
         notifyMentions = true
         notifyFollows = true
+        notificationMode = "everyone"
         notificationPreview = true
         notificationSound = true
         notificationBadge = true

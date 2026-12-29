@@ -61,6 +61,9 @@ enum NotificationService {
                     notified.append(n.id); notifiedSet.insert(n.id); continue
                 }
                 let kind = kindKey(n.kind)
+                if !modeAllows(kind) {
+                    notified.append(n.id); notifiedSet.insert(n.id); continue
+                }
                 if !isEnabled(kind) {
                     notified.append(n.id); notifiedSet.insert(n.id); continue
                 }
@@ -94,6 +97,16 @@ enum NotificationService {
         if k.contains("mention") { return "mention" }
         if k.contains("follow") { return "follow" }
         return k
+    }
+
+    private static func modeAllows(_ kind: String) -> Bool {
+        let mode = UserDefaults.standard.string(forKey: "notificationMode") ?? "everyone"
+        switch mode {
+        case "all_off": return false
+        case "follows": return kind == "new_post"
+        case "interactions": return kind != "new_post"
+        default: return true
+        }
     }
 
     private static func isEnabled(_ kind: String) -> Bool {

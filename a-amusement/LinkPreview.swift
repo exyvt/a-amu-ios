@@ -102,6 +102,14 @@ struct LinkPreviewView: View {
                 return URL(string: "https://open.spotify.com/embed/\(parts[0])/\(parts[1])")
             }
         }
+        // SoundCloud
+        if host.contains("soundcloud.com") {
+            let parts = url.pathComponents.filter { $0 != "/" }
+            if parts.count >= 2 {
+                let encoded = url.absoluteString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? url.absoluteString
+                return URL(string: "https://w.soundcloud.com/player/?url=\(encoded)&color=%23ff5500&auto_play=false&hide_related=false&show_comments=true&show_user=true&show_reposts=false&show_teaser=true")
+            }
+        }
         return nil
     }
 
@@ -176,7 +184,11 @@ struct LinkPreviewView: View {
 struct EmbedPlayerView: View {
     let url: URL
     private var height: CGFloat {
-        url.absoluteString.contains("spotify.com") ? 152 : 200
+        if url.absoluteString.contains("spotify.com") { return 152 }
+        if url.absoluteString.contains("soundcloud.com") {
+            return url.absoluteString.contains("/sets/") ? 450 : 166
+        }
+        return 200
     }
     var body: some View {
         EmbedWebView(url: url)

@@ -26,14 +26,21 @@ struct APIUser: Codable, Identifiable, Hashable {
     let display_name: String
     let bio: String?
     let avatar_url: String?
+    let banner_url: String?
     let role: String?
+    let verified: Bool?
     let created_at: String?
     let profile_url: String?
     let email: String?
     let posts: Int?
+    let followers: Int?
+    let following: Int?
+    let is_following: Bool?
 
     var id: String { username }
     var avatarURL: URL? { URLHelper.resolve(avatar_url) }
+    var bannerURL: URL? { URLHelper.resolve(banner_url) }
+    var isFollowing: Bool { is_following ?? false }
 }
 
 struct APIPost: Codable, Identifiable, Hashable {
@@ -141,6 +148,8 @@ struct OKFlag: Decodable { let ok: Bool; let error: String?; let code: String? }
 
 struct MeResponse: Decodable { let ok: Bool; let user: APIUser?; let error: String? }
 struct UserResponse: Decodable { let ok: Bool; let user: APIUser?; let error: String? }
+struct FollowResponse: Decodable { let ok: Bool; let following: Bool?; let followers: Int?; let error: String? }
+struct FollowersResponse: Decodable { let ok: Bool; let users: [APIUser]?; let error: String? }
 struct PostsResponse: Decodable { let ok: Bool; let posts: [APIPost]?; let next_cursor: String?; let error: String? }
 struct PostResponse: Decodable { let ok: Bool; let post: APIPost?; let error: String? }
 struct DeleteResponse: Decodable { let ok: Bool; let deleted: Bool?; let id: Int?; let error: String? }

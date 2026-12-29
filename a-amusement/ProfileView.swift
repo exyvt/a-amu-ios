@@ -27,6 +27,11 @@ struct ProfileView: View {
     @State private var showAvatarViewer = false
     @State private var showShareProfile = false
     @State private var profileShareURL: URL?
+    @State private var isFollowing: Bool = false
+    @State private var showFollowers = false
+    @State private var showFollowing = false
+    @State private var followersList: [APIUser] = []
+    @State private var followingList: [APIUser] = []
 
     var body: some View {
         ZStack {
@@ -88,6 +93,12 @@ struct ProfileView: View {
             if let url = profileShareURL {
                 ActivityView(items: [url])
             }
+        }
+        .sheet(isPresented: $showFollowers) {
+            FollowListView(title: "Followers", loader: { try await APIClient.followers(username: username) })
+        }
+        .sheet(isPresented: $showFollowing) {
+            FollowListView(title: "Following", loader: { try await APIClient.following(username: username) })
         }
         .fullScreenCover(isPresented: $showAvatarViewer) {
             if let url = user?.avatarURL {
@@ -180,8 +191,35 @@ struct ProfileView: View {
                 Divider().opacity(0.4)
                 HStack(spacing: 0) {
                     statBlock(value: "\(u.posts ?? posts.count)", label: "Posts", icon: "square.text.square")
+                    if let f = u.followers {
+                        Button { showFollowers = true } label: {
+                            statBlock(value: "\(f)", label: "Followers", icon: "person.2")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let f = u.following {
+                        Button { showFollowing = true } label: {
+                            statBlock(value: "\(f)", label: "Following", icon: "person.2.fill")
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 .padding(.top, 2)
+            }
+
+            if auth.isLoggedIn, username != auth.user?.username {
+                Button {
+                    Task { await toggleFollow() }
+                } label: {
+                    Text(isFollowing ? "Unfollow" : "Follow")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .glassEffect(.clear, in: .capsule)
+                }
+                .buttonStyle(.plain)
+                .tint(theme.color)
+                .padding(.top, 6)
             }
         }
         .padding(.vertical, 22)
@@ -248,6 +286,23 @@ struct ProfileView: View {
         }
     }
 
+    private func toggleFollow() async {
+        guard let t = auth.token else {
+            auth.promptLogin("Log in to follow people.")
+            return
+        }
+        do {
+            let r = isFollowing
+                ? try await APIClient.unfollow(token: t, username: username)
+                : try await APIClient.follow(token: t, username: username)
+            isFollowing = r.following
+            if var u = user {
+                u = APIUser(username: u.username, display_name: u.display_name, bio: u.bio, avatar_url: u.avatar_url, banner_url: u.banner_url, role: u.role, verified: u.verified, created_at: u.created_at, profile_url: u.profile_url, email: u.email, posts: u.posts, followers: r.followers, following: u.following, is_following: r.following)
+                user = u
+            }
+        } catch { }
+    }
+
     private func toggleRepost(_ post: APIPost) async {
         guard let t = auth.token else {
             auth.promptLogin("Log in to repost posts.")
@@ -266,7 +321,8 @@ struct ProfileView: View {
 
     private func load() async {
         do {
-            user = try await APIClient.user(username: username)
+            user = try await APIClient.user(username: username, token: auth.token)
+            isFollowing = user?.isFollowing ?? false
             await reload()
         } catch { self.error = error.localizedDescription }
     }
@@ -285,5 +341,43 @@ struct ProfileView: View {
             cursor = r.next
             hasMore = r.next != nil
         } catch { hasMore = false }
+    }
+}
+
+struct FollowListView: View {
+    let title: String
+    let loader: () async throws -> [APIUser]
+    @State private var users: [APIUser] = []
+    @State private var loading = true
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if loading {
+                    ProgressView()
+                } else if users.isEmpty {
+                    Text("No users.").foregroundStyle(.secondary)
+                } else {
+                    List(users) { u in
+                        HStack {
+                            AsyncImage(url: u.avatarURL) { img in img.resizable().scaledToFill() } placeholder: { Circle().fill(.gray.opacity(0.25)) }
+                                .frame(width: 36, height: 36).clipShape(Circle())
+                            VStack(alignment: .leading) {
+                                Text(u.display_name).font(.subheadline.weight(.semibold))
+                                Text("@\(u.username)").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .task {
+                do { users = try await loader() } catch { }
+                loading = false
+            }
+        }
     }
 }

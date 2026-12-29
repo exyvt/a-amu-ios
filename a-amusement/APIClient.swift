@@ -67,11 +67,41 @@ struct APIClient {
         return u
     }
 
-    static func user(username: String) async throws -> APIUser {
-        let data = try await data(for: makeRequest(path: "users/\(username)", method: "GET", token: nil))
+    static func user(username: String, token: String? = nil) async throws -> APIUser {
+        let data = try await data(for: makeRequest(path: "users/\(username)", method: "GET", token: token))
         let r = try json(UserResponse.self, from: data)
         guard r.ok, let u = r.user else { throw APIError.badStatus(404, r.error) }
         return u
+    }
+
+    // MARK: - follows
+
+    static func follow(token: String, username: String) async throws -> (following: Bool, followers: Int) {
+        let data = try await data(for: makeRequest(path: "users/\(username)/follow", method: "POST", token: token))
+        let r = try json(FollowResponse.self, from: data)
+        guard r.ok else { throw APIError.badStatus(400, r.error) }
+        return (r.following ?? true, r.followers ?? 0)
+    }
+
+    static func unfollow(token: String, username: String) async throws -> (following: Bool, followers: Int) {
+        let data = try await data(for: makeRequest(path: "users/\(username)/follow", method: "DELETE", token: token))
+        let r = try json(FollowResponse.self, from: data)
+        guard r.ok else { throw APIError.badStatus(400, r.error) }
+        return (r.following ?? false, r.followers ?? 0)
+    }
+
+    static func followers(username: String, limit: Int = 50) async throws -> [APIUser] {
+        let data = try await data(for: makeRequest(path: "users/\(username)/followers?limit=\(limit)", method: "GET", token: nil))
+        let r = try json(FollowersResponse.self, from: data)
+        guard r.ok else { throw APIError.badStatus(400, r.error) }
+        return r.users ?? []
+    }
+
+    static func following(username: String, limit: Int = 50) async throws -> [APIUser] {
+        let data = try await data(for: makeRequest(path: "users/\(username)/following?limit=\(limit)", method: "GET", token: nil))
+        let r = try json(FollowersResponse.self, from: data)
+        guard r.ok else { throw APIError.badStatus(400, r.error) }
+        return r.users ?? []
     }
 
     static func userPosts(username: String, limit: Int = 20, cursor: String? = nil) async throws -> (posts: [APIPost], next: String?) {

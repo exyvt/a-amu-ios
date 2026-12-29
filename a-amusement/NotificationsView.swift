@@ -10,6 +10,7 @@ struct NotificationsView: View {
     @Environment(\.dismiss) var dismiss
     @AppStorage("theme") private var theme: AppTheme = .blue
     @AppStorage("notificationsPageSize") private var pageSize = 20
+    @AppStorage("notificationMode") private var notificationMode: String = "everyone"
     @State private var items: [APINotification] = []
     @State private var unread = 0
     @State private var loading = false
@@ -146,7 +147,7 @@ struct NotificationsView: View {
         defer { loading = false }
         do {
             let r = try await APIClient.notifications(token: t, limit: pageSize)
-            items = r.items
+            items = r.items.filter { Self.modeAllows($0.kind, mode: notificationMode) }
             unread = r.unread
         } catch {
             self.error = error.localizedDescription
@@ -164,6 +165,15 @@ struct NotificationsView: View {
             NotificationCenter.default.post(name: .notificationsChanged, object: nil)
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+
+    private static func modeAllows(_ kind: String, mode: String) -> Bool {
+        switch mode {
+        case "all_off": return false
+        case "follows": return kind == "new_post"
+        case "interactions": return kind != "new_post"
+        default: return true
         }
     }
 
