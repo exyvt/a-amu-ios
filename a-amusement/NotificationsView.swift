@@ -155,6 +155,7 @@ struct NotificationsView: View {
             items = r.items.filter { Self.modeAllows($0.kind, mode: notificationMode) }
             unread = r.unread
         } catch {
+            guard !isTaskCancellation(error) else { return }
             self.error = error.localizedDescription
         }
     }
@@ -169,6 +170,7 @@ struct NotificationsView: View {
             unread = 0
             NotificationCenter.default.post(name: .notificationsChanged, object: nil)
         } catch {
+            guard !isTaskCancellation(error) else { return }
             self.error = error.localizedDescription
         }
     }

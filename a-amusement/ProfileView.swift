@@ -14,6 +14,8 @@ struct ProfileView: View {
     @State private var hasMore = true
     @State private var loading = false
     @State private var error: String?
+    @State private var loadGeneration = 0
+    @State private var hasLoaded = false
     @AppStorage("theme") private var theme: AppTheme = .blue
     @AppStorage("postCornerRadius") private var cardRadius: Double = 16
     @AppStorage("showJoinDate") private var showJoinDate = true
@@ -44,7 +46,9 @@ struct ProfileView: View {
                     if let error {
                         Text(error).foregroundStyle(.red).font(.footnote)
                     }
-                    if posts.isEmpty && !loading {
+                    if posts.isEmpty && (loading || !hasLoaded) {
+                        ProgressView().padding(.vertical, 24)
+                    } else if posts.isEmpty && error == nil && hasLoaded {
                         Text("No posts yet.").foregroundStyle(.secondary).padding(.vertical, 24)
                     }
                     LazyVStack(spacing: 12) {
@@ -53,7 +57,7 @@ struct ProfileView: View {
                                 .padding()
                                 .glassEffect(.clear, in: .rect(cornerRadius: cardRadius, style: .continuous))
                         }
-                        if hasMore {
+                        if hasMore && hasLoaded {
                             ProgressView().onAppear { Task { await loadMore() } }
                         }
                     }
@@ -320,27 +324,70 @@ struct ProfileView: View {
     }
 
     private func load() async {
+        loadGeneration += 1
+        let generation = loadGeneration
+        loading = true
+        error = nil
+        cursor = nil
+        hasMore = true
+        defer {
+            if generation == loadGeneration {
+                loading = false
+                if !Task.isCancelled { hasLoaded = true }
+            }
+        }
         do {
-            user = try await APIClient.user(username: username, token: auth.token)
-            isFollowing = user?.isFollowing ?? false
-            await reload()
-        } catch { self.error = error.localizedDescription }
+            let u = try await APIClient.user(username: username, token: auth.token)
+            guard generation == loadGeneration, !Task.isCancelled else { return }
+            user = u
+            isFollowing = u.isFollowing
+        } catch {
+            guard generation == loadGeneration, !isTaskCancellation(error) else { return }
+            self.error = error.localizedDescription
+            return
+        }
+        await fetchPosts(generation: generation, replacing: true)
     }
 
     private func reload() async {
-        cursor = nil; hasMore = true; posts = []
-        await loadMore()
+        loadGeneration += 1
+        let generation = loadGeneration
+        loading = true
+        error = nil
+        cursor = nil
+        hasMore = true
+        defer {
+            if generation == loadGeneration {
+                loading = false
+                if !Task.isCancelled { hasLoaded = true }
+            }
+        }
+        await fetchPosts(generation: generation, replacing: true)
     }
 
     private func loadMore() async {
-        guard !loading, hasMore else { return }
-        loading = true; defer { loading = false }
+        guard !loading, hasMore, hasLoaded else { return }
+        let generation = loadGeneration
+        loading = true
+        defer {
+            if generation == loadGeneration { loading = false }
+        }
+        await fetchPosts(generation: generation, replacing: false)
+    }
+
+    private func fetchPosts(generation: Int, replacing: Bool) async {
         do {
-            let r = try await APIClient.userPosts(username: username, limit: pageSize, cursor: cursor)
-            posts.append(contentsOf: r.posts)
+            let r = try await APIClient.userPosts(username: username, limit: pageSize, cursor: replacing ? nil : cursor)
+            guard generation == loadGeneration, !Task.isCancelled else { return }
+            let base = replacing ? [] : posts
+            posts = mergePosts(base: base, incoming: r.posts)
             cursor = r.next
             hasMore = r.next != nil
-        } catch { hasMore = false }
+        } catch {
+            guard generation == loadGeneration, !isTaskCancellation(error) else { return }
+            hasMore = false
+            if posts.isEmpty { self.error = error.localizedDescription }
+        }
     }
 }
 

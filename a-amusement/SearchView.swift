@@ -22,6 +22,7 @@ struct SearchView: View {
     @State private var loading = false
     @State private var loadingTrends = false
     @State private var error: String?
+    @State private var searchGeneration = 0
     @State private var openedProfile: String?
     @State private var openedPost: APIPost?
     @State private var openedTag: String?
@@ -49,6 +50,8 @@ struct SearchView: View {
                         if !query.isEmpty {
                             Button {
                                 query = ""
+                                searchGeneration += 1
+                                loading = false
                                 users = []
                                 posts = []
                                 error = nil
@@ -73,9 +76,9 @@ struct SearchView: View {
                 .padding(.horizontal)
                 .padding(.top, 4)
 
-                if loading {
+                if loading && users.isEmpty && posts.isEmpty {
                     ProgressView().tint(theme.color).padding()
-                } else if let error {
+                } else if let error, users.isEmpty, posts.isEmpty {
                     VStack(spacing: 10) {
                         Text(error).foregroundStyle(.red).font(.footnote)
                         Button("Try again") { Task { await search() } }
@@ -286,14 +289,20 @@ struct SearchView: View {
     private func search() async {
         let q = trimmedQuery
         guard !q.isEmpty else { return }
+        searchGeneration += 1
+        let generation = searchGeneration
         loading = true
         error = nil
-        defer { loading = false }
+        defer {
+            if generation == searchGeneration { loading = false }
+        }
         do {
             let r = try await APIClient.search(q: q, type: type, limit: searchLimit)
+            guard generation == searchGeneration, !Task.isCancelled else { return }
             users = r.users ?? []
-            posts = r.posts ?? []
+            posts = mergePosts(base: [], incoming: r.posts ?? [])
         } catch {
+            guard generation == searchGeneration, !isTaskCancellation(error) else { return }
             self.error = error.localizedDescription
         }
     }

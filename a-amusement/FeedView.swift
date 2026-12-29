@@ -14,6 +14,8 @@ struct FeedView: View {
     @State private var loading = false
     @State private var hasMore = true
     @State private var error: String?
+    @State private var loadGeneration = 0
+    @State private var hasLoaded = false
     @State private var openedProfile: String?
     @State private var openedTag: String?
     @State private var openedPost: APIPost?
@@ -36,7 +38,7 @@ struct FeedView: View {
         ZStack {
             AccentGradientBackground()
             Group {
-                if posts.isEmpty && loading {
+                if posts.isEmpty && (loading || !hasLoaded) {
                     ProgressView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error, posts.isEmpty {
@@ -77,7 +79,12 @@ struct FeedView: View {
                             .padding(.vertical, 6)
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
-                            .onChange(of: feedMode) { _, _ in Task { await reload() } }
+                            .onChange(of: feedMode) { _, _ in
+                                posts = []
+                                loading = true
+                                hasLoaded = false
+                                Task { await reload() }
+                            }
                         }
                         ForEach(posts) { post in
                             PostRowView(post: post, onOpenProfile: { openedProfile = $0 }, onOpenTag: { openedTag = $0 }, onRepost: { p in Task { await toggleRepost(p) } }, onLike: { p in Task { await like(p) } }, onComment: { openComment($0) }, onOpen: { openedPost = post })
@@ -188,45 +195,70 @@ struct FeedView: View {
     }
 
     private func reload() async {
+        loadGeneration += 1
+        let generation = loadGeneration
+        loading = true
+        error = nil
         cursor = nil
         hasMore = true
-        posts = []
-        error = nil
         followingUsers = []
         userCursors = [:]
         exhaustedUsers = []
+        defer {
+            if generation == loadGeneration {
+                loading = false
+                if !Task.isCancelled { hasLoaded = true }
+            }
+        }
         if feedMode == "following" {
             guard let username = auth.user?.username else {
-                hasMore = false
+                if generation == loadGeneration {
+                    posts = []
+                    hasMore = false
+                }
                 return
             }
             do {
                 let users = try await APIClient.following(username: username, limit: 100)
+                guard generation == loadGeneration, !Task.isCancelled else { return }
                 followingUsers = users.map { $0.username }
             } catch {
+                guard generation == loadGeneration, !isTaskCancellation(error) else { return }
                 self.error = error.localizedDescription
                 hasMore = false
                 return
             }
             if followingUsers.isEmpty {
-                hasMore = false
+                if generation == loadGeneration {
+                    posts = []
+                    hasMore = false
+                }
                 return
             }
         }
-        await loadMore()
+        await fetchMore(generation: generation, replacing: true)
     }
 
     private func loadMore() async {
-        guard !loading, hasMore else { return }
+        guard !loading, hasMore, hasLoaded else { return }
+        let generation = loadGeneration
         loading = true
-        defer { loading = false }
+        defer {
+            if generation == loadGeneration { loading = false }
+        }
+        await fetchMore(generation: generation, replacing: false)
+    }
+
+    private func fetchMore(generation: Int, replacing: Bool) async {
         do {
             if feedMode == "following" {
                 var collected: [APIPost] = []
                 for user in followingUsers {
+                    if Task.isCancelled || generation != loadGeneration { return }
                     if exhaustedUsers.contains(user) { continue }
                     let c = userCursors[user]
                     let r = try await APIClient.feed(limit: pageSize, cursor: c, username: user, token: auth.token)
+                    guard generation == loadGeneration, !Task.isCancelled else { return }
                     collected.append(contentsOf: r.posts)
                     if let next = r.next {
                         userCursors[user] = next
@@ -234,18 +266,22 @@ struct FeedView: View {
                         exhaustedUsers.insert(user)
                     }
                 }
-                let existingIds = Set(posts.map { $0.id })
-                let newPosts = collected.filter { !existingIds.contains($0.id) }
-                posts.append(contentsOf: newPosts)
-                posts.sort { $0.created_at > $1.created_at }
+                guard generation == loadGeneration else { return }
+                let base = replacing ? [] : posts
+                var merged = mergePosts(base: base, incoming: collected)
+                merged.sort { $0.created_at > $1.created_at }
+                posts = merged
                 hasMore = followingUsers.contains { !exhaustedUsers.contains($0) }
             } else {
                 let r = try await APIClient.feed(limit: pageSize, cursor: cursor, token: auth.token)
-                posts.append(contentsOf: r.posts)
+                guard generation == loadGeneration, !Task.isCancelled else { return }
+                let base = replacing ? [] : posts
+                posts = mergePosts(base: base, incoming: r.posts)
                 cursor = r.next
                 hasMore = r.next != nil
             }
         } catch {
+            guard generation == loadGeneration, !isTaskCancellation(error) else { return }
             self.error = error.localizedDescription
             hasMore = false
         }

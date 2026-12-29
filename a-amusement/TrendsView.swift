@@ -15,9 +15,9 @@ struct TrendsView: View {
     var body: some View {
         ZStack {
             AccentGradientBackground()
-            if loading {
+            if loading && trends.isEmpty {
                 ProgressView().tint(theme.color)
-            } else if let error {
+            } else if let error, trends.isEmpty {
                 Text(error).foregroundStyle(.red).font(.footnote)
             } else {
                 ScrollView {
@@ -60,6 +60,7 @@ struct TrendsView: View {
         do {
             trends = try await APIClient.trends(limit: trendsLimit)
         } catch {
+            guard !isTaskCancellation(error) else { return }
             self.error = error.localizedDescription
         }
     }

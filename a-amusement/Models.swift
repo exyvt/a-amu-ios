@@ -202,6 +202,48 @@ private let isoFormatter: ISO8601DateFormatter = {
     return f
 }()
 
+func isTaskCancellation(_ error: Error) -> Bool {
+    if error is CancellationError { return true }
+    if let urlError = error as? URLError, urlError.code == .cancelled { return true }
+    if let apiError = error as? APIError, case .network(let message) = apiError {
+        return message.lowercased().contains("cancel")
+    }
+    return Task.isCancelled
+}
+
+extension APIPost {
+    func merged(with newer: APIPost) -> APIPost {
+        APIPost(
+            id: newer.id,
+            content: newer.content,
+            image_url: newer.image_url,
+            created_at: newer.created_at,
+            url: newer.url,
+            author: newer.author,
+            likes: newer.likes,
+            comments: newer.comments,
+            liked: newer.liked,
+            reposts: newer.reposts ?? reposts,
+            reposted: newer.reposted ?? reposted,
+            reposted_by: newer.reposted_by ?? reposted_by
+        )
+    }
+}
+
+func mergePosts(base: [APIPost], incoming: [APIPost]) -> [APIPost] {
+    var result: [APIPost] = []
+    var indexById: [Int: Int] = [:]
+    for post in base + incoming {
+        if let index = indexById[post.id] {
+            result[index] = result[index].merged(with: post)
+        } else {
+            indexById[post.id] = result.count
+            result.append(post)
+        }
+    }
+    return result
+}
+
 extension Notification.Name {
     static let newPostCreated = Notification.Name("newPostCreated")
     static let notificationsChanged = Notification.Name("notificationsChanged")
