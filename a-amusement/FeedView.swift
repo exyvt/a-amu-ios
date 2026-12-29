@@ -130,7 +130,7 @@ struct FeedView: View {
                     .lineLimit(1)
             }
             ToolbarItem(placement: .topBarTrailing) {
-                VStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Button { showSearch = true } label: {
                         Image(systemName: "magnifyingglass")
                     }
