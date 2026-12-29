@@ -130,30 +130,30 @@ struct FeedView: View {
                     .lineLimit(1)
             }
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 8) {
-                    Button { showSearch = true } label: {
-                        Image(systemName: "magnifyingglass")
-                    }
-                    .accessibilityLabel("Search and trends")
-                    .tint(theme.color)
-                    if auth.isLoggedIn {
-                        Button { showNotifications = true } label: {
-                            ZStack(alignment: .topTrailing) {
-                                Image(systemName: unread > 0 ? "bell.badge.fill" : "bell")
-                                if unread > 0 {
-                                    Text(unread > 99 ? "99+" : "\(unread)")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 4)
-                                        .padding(.vertical, 1)
-                                        .background(Capsule().fill(.red))
-                                        .offset(x: 10, y: -8)
-                                }
+                Button { showSearch = true } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .accessibilityLabel("Search and trends")
+                .tint(theme.color)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                if auth.isLoggedIn {
+                    Button { showNotifications = true } label: {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: unread > 0 ? "bell.badge.fill" : "bell")
+                            if unread > 0 {
+                                Text(unread > 99 ? "99+" : "\(unread)")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 1)
+                                    .background(Capsule().fill(.red))
+                                    .offset(x: 10, y: -8)
                             }
                         }
-                        .accessibilityLabel("Notifications")
-                        .tint(theme.color)
                     }
+                    .accessibilityLabel("Notifications")
+                    .tint(theme.color)
                 }
             }
         }
