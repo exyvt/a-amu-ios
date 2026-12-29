@@ -238,18 +238,22 @@ struct PostDetailView: View {
             auth.promptLogin("Log in to like posts.")
             return
         }
+        let wasLiked = post.liked
+        let oldLikes = post.likes
+        // Optimistic update for instant feedback.
+        post = APIPost(id: post.id, content: post.content, image_url: post.image_url, created_at: post.created_at, url: post.url, author: post.author, likes: max(0, post.likes + (wasLiked ? -1 : 1)), comments: post.comments, liked: !wasLiked, reposts: post.reposts, reposted: post.reposted, reposted_by: post.reposted_by)
         do {
-            if post.liked {
-                let r = try await APIClient.unlike(token: t, postId: post.id)
-                post = APIPost(id: post.id, content: post.content, image_url: post.image_url, created_at: post.created_at, url: post.url, author: post.author, likes: r.likes, comments: post.comments, liked: r.liked, reposts: post.reposts, reposted: post.reposted, reposted_by: post.reposted_by)
-            } else {
-                let r = try await APIClient.like(token: t, postId: post.id)
-                post = APIPost(id: post.id, content: post.content, image_url: post.image_url, created_at: post.created_at, url: post.url, author: post.author, likes: r.likes, comments: post.comments, liked: r.liked, reposts: post.reposts, reposted: post.reposted, reposted_by: post.reposted_by)
-            }
+            let r = wasLiked
+                ? try await APIClient.unlike(token: t, postId: post.id)
+                : try await APIClient.like(token: t, postId: post.id)
+            post = APIPost(id: post.id, content: post.content, image_url: post.image_url, created_at: post.created_at, url: post.url, author: post.author, likes: r.likes, comments: post.comments, liked: r.liked, reposts: post.reposts, reposted: post.reposted, reposted_by: post.reposted_by)
             if haptics {
                 Haptics.impact(.light)
             }
-        } catch { }
+        } catch {
+            // Revert on failure.
+            post = APIPost(id: post.id, content: post.content, image_url: post.image_url, created_at: post.created_at, url: post.url, author: post.author, likes: oldLikes, comments: post.comments, liked: wasLiked, reposts: post.reposts, reposted: post.reposted, reposted_by: post.reposted_by)
+        }
     }
 
     private func toggleRepost() async {
@@ -257,16 +261,25 @@ struct PostDetailView: View {
             auth.promptLogin("Log in to repost posts.")
             return
         }
+        let wasReposted = post.isReposted
+        let oldReposts = post.repostCount
+        // Optimistic update for instant feedback.
+        post.reposted = !wasReposted
+        post.reposts = max(0, oldReposts + (wasReposted ? -1 : 1))
         do {
-            let r = post.isReposted
+            let r = wasReposted
                 ? try await APIClient.unrepost(token: t, postId: post.id)
                 : try await APIClient.repost(token: t, postId: post.id)
-            post.reposts = r.reposts
-            post.reposted = r.reposted
+            post.reposts = r.reposts ?? post.reposts
+            post.reposted = r.reposted ?? post.reposted
             if haptics {
                 Haptics.impact(.light)
             }
-        } catch { }
+        } catch {
+            // Revert on failure.
+            post.reposted = wasReposted
+            post.reposts = oldReposts
+        }
     }
 
     private func deleteComment(_ c: APIComment) async {

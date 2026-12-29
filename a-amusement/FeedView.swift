@@ -277,18 +277,25 @@ struct FeedView: View {
             auth.promptLogin("Log in to like posts.")
             return
         }
+        // Optimistic update for instant feedback.
+        if let idx = posts.firstIndex(where: { $0.id == post.id }) {
+            let p = posts[idx]
+            let newLiked = !p.liked
+            let newLikes = max(0, p.likes + (newLiked ? 1 : -1))
+            posts[idx] = APIPost(id: p.id, content: p.content, image_url: p.image_url, created_at: p.created_at, url: p.url, author: p.author, likes: newLikes, comments: p.comments, liked: newLiked, reposts: p.reposts, reposted: p.reposted, reposted_by: p.reposted_by)
+        }
         do {
-            if post.liked {
-                let r = try await APIClient.unlike(token: t, postId: post.id)
-                updatePost(post.id, likes: r.likes, liked: r.liked)
-            } else {
-                let r = try await APIClient.like(token: t, postId: post.id)
-                updatePost(post.id, likes: r.likes, liked: r.liked)
-            }
+            let r = post.liked
+                ? try await APIClient.unlike(token: t, postId: post.id)
+                : try await APIClient.like(token: t, postId: post.id)
+            updatePost(post.id, likes: r.likes, liked: r.liked)
             if haptics {
                 Haptics.impact(.light)
             }
-        } catch { }
+        } catch {
+            // Revert on failure.
+            updatePost(post.id, likes: post.likes, liked: post.liked)
+        }
     }
 
     private func updatePost(_ id: Int, likes: Int, liked: Bool) {
@@ -303,17 +310,31 @@ struct FeedView: View {
             auth.promptLogin("Log in to repost posts.")
             return
         }
+        // Optimistic update for instant feedback.
+        if let idx = posts.firstIndex(where: { $0.id == post.id }) {
+            let p = posts[idx]
+            let newReposted = !p.isReposted
+            let newReposts = max(0, p.repostCount + (newReposted ? 1 : -1))
+            posts[idx].reposted = newReposted
+            posts[idx].reposts = newReposts
+        }
         do {
             let r = post.isReposted
                 ? try await APIClient.unrepost(token: t, postId: post.id)
                 : try await APIClient.repost(token: t, postId: post.id)
             if let idx = posts.firstIndex(where: { $0.id == post.id }) {
-                posts[idx].reposts = r.reposts
-                posts[idx].reposted = r.reposted
+                posts[idx].reposts = r.reposts ?? posts[idx].reposts
+                posts[idx].reposted = r.reposted ?? posts[idx].reposted
             }
             if haptics {
                 Haptics.impact(.light)
             }
-        } catch { }
+        } catch {
+            // Revert on failure.
+            if let idx = posts.firstIndex(where: { $0.id == post.id }) {
+                posts[idx].reposts = post.reposts
+                posts[idx].reposted = post.reposted
+            }
+        }
     }
 }

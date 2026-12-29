@@ -15,8 +15,10 @@ struct LinkPreviewView: View {
     @State private var previewImage: UIImage?
     @State private var loading = true
     @State private var failed = false
+    @State private var resolvedURL: URL?
 
-    private var embedURL: URL? { Self.embedURL(for: url) }
+    private var effectiveURL: URL { resolvedURL ?? url }
+    private var embedURL: URL? { Self.embedURL(for: effectiveURL) }
 
     var body: some View {
         Group {
@@ -27,6 +29,16 @@ struct LinkPreviewView: View {
             }
         }
         .task(id: url) {
+            let host = url.host?.lowercased() ?? ""
+            if host.contains("soundcloud.com") {
+                let parts = url.pathComponents.filter { $0 != "/" }
+                if host == "on.soundcloud.com" || parts.count < 2 {
+                    if let final = await resolveRedirect(for: url) {
+                        resolvedURL = final
+                    }
+                    return
+                }
+            }
             guard embedURL == nil else { return }
             await load()
         }
@@ -92,7 +104,7 @@ struct LinkPreviewView: View {
         // YouTube
         if host.contains("youtube.com") || host == "youtu.be" {
             if let id = youtubeID(from: url) {
-                return URL(string: "https://www.youtube.com/embed/\(id)")
+                return URL(string: "https://www.youtube.com/embed/\(id)?playsinline=1&rel=0")
             }
         }
         // Spotify
@@ -132,6 +144,17 @@ struct LinkPreviewView: View {
     }
 
     // MARK: - Load
+
+    private func resolveRedirect(for url: URL) async -> URL? {
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        do {
+            let (_, resp) = try await URLSession.shared.data(for: req)
+            return resp.url
+        } catch {
+            return nil
+        }
+    }
 
     private func load() async {
         loading = true
@@ -201,7 +224,10 @@ struct EmbedPlayerView: View {
 struct EmbedWebView: UIViewRepresentable {
     let url: URL
     func makeUIView(context: Context) -> WKWebView {
-        let wv = WKWebView()
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        let wv = WKWebView(frame: .zero, configuration: config)
         wv.load(URLRequest(url: url))
         return wv
     }
