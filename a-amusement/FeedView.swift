@@ -121,27 +121,14 @@ struct FeedView: View {
                 }
             }
         }
-        .navigationTitle(auth.user.map { "@\($0.username)" } ?? "Feed")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(auth.user.map { "@\($0.username)" } ?? "Feed")
-                    .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
-                    .lineLimit(1)
-            }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                HStack(spacing: 8) {
-                Button { showSearch = true } label: {
-                    Image(systemName: "magnifyingglass")
-                }
-                .accessibilityLabel("Search and trends")
-                .tint(theme.color)
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 12) {
                 if auth.isLoggedIn {
                     Button { showNotifications = true } label: {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: unread > 0 ? "bell.badge.fill" : "bell")
+                                .font(.system(size: 18, weight: .semibold))
                             if unread > 0 {
                                 Text(unread > 99 ? "99+" : "\(unread)")
                                     .font(.system(size: 10, weight: .bold))
@@ -156,8 +143,22 @@ struct FeedView: View {
                     .accessibilityLabel("Notifications")
                     .tint(theme.color)
                 }
+                Spacer()
+                Text(auth.user.map { "@\($0.username)" } ?? "Feed")
+                    .font(titleFont.font(size: 17 * titleFontScale, weight: .semibold))
+                    .lineLimit(1)
+                    .foregroundStyle(.white)
+                Spacer()
+                Button { showSearch = true } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 18, weight: .semibold))
                 }
+                .accessibilityLabel("Search and trends")
+                .tint(theme.color)
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.ultraThinMaterial)
         }
         .refreshable { await reload() }
         .task {
