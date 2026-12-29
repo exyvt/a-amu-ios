@@ -26,6 +26,9 @@ struct FeedView: View {
     @AppStorage("postCornerRadius") private var cardRadius: Double = 16
     @AppStorage("feedPageSize") private var pageSize: Int = 20
     @State private var feedMode: String = "global"
+    @State private var followingUsers: [String] = []
+    @State private var userCursors: [String: String] = [:]
+    @State private var exhaustedUsers: Set<String> = []
     @AppStorage("titleFont") private var titleFont: FontChoice = .system
     @AppStorage("titleFontScale") private var titleFontScale: Double = 1.0
 
@@ -200,6 +203,27 @@ struct FeedView: View {
         hasMore = true
         posts = []
         error = nil
+        followingUsers = []
+        userCursors = [:]
+        exhaustedUsers = []
+        if feedMode == "following" {
+            guard let username = auth.user?.username else {
+                hasMore = false
+                return
+            }
+            do {
+                let users = try await APIClient.following(username: username, limit: 100)
+                followingUsers = users.map { $0.username }
+            } catch {
+                self.error = error.localizedDescription
+                hasMore = false
+                return
+            }
+            if followingUsers.isEmpty {
+                hasMore = false
+                return
+            }
+        }
         await loadMore()
     }
 
@@ -208,10 +232,30 @@ struct FeedView: View {
         loading = true
         defer { loading = false }
         do {
-            let r = try await APIClient.feed(limit: pageSize, cursor: cursor, following: feedMode == "following", token: auth.token)
-            posts.append(contentsOf: r.posts)
-            cursor = r.next
-            hasMore = r.next != nil
+            if feedMode == "following" {
+                var collected: [APIPost] = []
+                for user in followingUsers {
+                    if exhaustedUsers.contains(user) { continue }
+                    let c = userCursors[user]
+                    let r = try await APIClient.feed(limit: pageSize, cursor: c, username: user, token: auth.token)
+                    collected.append(contentsOf: r.posts)
+                    if let next = r.next {
+                        userCursors[user] = next
+                    } else {
+                        exhaustedUsers.insert(user)
+                    }
+                }
+                let existingIds = Set(posts.map { $0.id })
+                let newPosts = collected.filter { !existingIds.contains($0.id) }
+                posts.append(contentsOf: newPosts)
+                posts.sort { $0.created_at > $1.created_at }
+                hasMore = followingUsers.contains { !exhaustedUsers.contains($0) }
+            } else {
+                let r = try await APIClient.feed(limit: pageSize, cursor: cursor, token: auth.token)
+                posts.append(contentsOf: r.posts)
+                cursor = r.next
+                hasMore = r.next != nil
+            }
         } catch {
             self.error = error.localizedDescription
             hasMore = false

@@ -197,6 +197,12 @@ struct PostRowView: View {
             Button("Copy text") {
                 UIPasteboard.general.string = post.content
             }
+            Button("Share link") {
+                let urlString = post.url ?? "https://app.a-amu.uk/post.php?id=\(post.id)"
+                if let u = URL(string: urlString) {
+                    sharePayload = SharePayload(items: [u])
+                }
+            }
             Button("Share screenshot") {
                 Task {
                     makingSnapshot = true
