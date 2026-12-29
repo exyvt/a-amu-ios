@@ -41,29 +41,38 @@ struct NewPostView: View {
             ZStack {
                 AccentGradientBackground()
                 ScrollView {
-                    VStack(spacing: 16) {
+                    VStack(spacing: 20) {
                         // Composer card
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 14) {
                             if let u = auth.user {
-                                HStack(spacing: 10) {
+                                HStack(spacing: 12) {
                                     AsyncImage(url: u.avatarURL) { img in img.resizable().scaledToFill() } placeholder: { Circle().fill(.gray.opacity(0.3)) }
-                                        .frame(width: 36, height: 36).clipShape(Circle())
-                                    Text("@\(u.username)").font(.subheadline.weight(.semibold))
+                                        .frame(width: 40, height: 40).clipShape(Circle())
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(u.display_name).font(.subheadline.weight(.semibold))
+                                        Text("@\(u.username)").font(.caption).foregroundStyle(.secondary)
+                                    }
                                     Spacer()
-                                    Text("\(text.count) chars").font(.caption).foregroundStyle(.secondary)
+                                    Text("\(text.count)")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
+                                        .background(Capsule().fill(.gray.opacity(0.15)))
                                 }
                             }
 
                             ZStack(alignment: .topLeading) {
                                 TextEditor(text: $text)
-                                    .frame(minHeight: 160)
-                                    .padding(8)
+                                    .frame(minHeight: 180)
+                                    .padding(10)
                                     .glassEffect(.clear, in: .rect(cornerRadius: 14))
                                     .disabled(posted)
                                 if text.isEmpty {
                                     Text("What's on your mind?")
                                         .foregroundStyle(.secondary)
-                                        .padding(16)
+                                        .padding(.horizontal, 16)
+                                        .padding(.top, 18)
                                         .allowsHitTesting(false)
                                 }
                             }
@@ -71,8 +80,9 @@ struct NewPostView: View {
                             if let img = imagePreview {
                                 ZStack(alignment: .topTrailing) {
                                     img.resizable().scaledToFit()
-                                        .frame(maxHeight: 260)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                                        .frame(maxHeight: 280)
+                                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(.white.opacity(0.15), lineWidth: 1))
                                     Button {
                                         imageData = nil
                                         imagePreview = nil
@@ -80,55 +90,81 @@ struct NewPostView: View {
                                     } label: {
                                         Image(systemName: "xmark.circle.fill")
                                             .font(.title2)
+                                            .symbolRenderingMode(.palette)
                                             .foregroundStyle(.white, .black.opacity(0.6))
+                                            .shadow(radius: 4)
                                     }
-                                    .padding(6)
+                                    .padding(8)
                                 }
                             }
+                        }
+                        .padding(16)
+                        .glassEffect(.clear, in: .rect(cornerRadius: 20))
+                        .padding(.horizontal)
 
-                            HStack(spacing: 10) {
-                                PhotosPicker(selection: $pickedItem, matching: .images) {
-                                    Label("Photo", systemImage: "photo")
-                                }
-                                .buttonStyle(.glass)
-
-                                if !listenBrainzToken.isEmpty {
-                                    Button {
-                                        Task { await attachCurrentSong() }
-                                    } label: {
-                                        Label(attachingSong ? "…" : "Song", systemImage: "music.note")
-                                    }
-                                    .buttonStyle(.glass)
-                                    .disabled(attachingSong)
-                                }
-
-                                Button {
-                                    showDrafts = true
-                                } label: {
-                                    Label("Drafts", systemImage: "doc.text")
-                                }
-                                .buttonStyle(.glass)
+                        // Attachment actions
+                        HStack(spacing: 12) {
+                            PhotosPicker(selection: $pickedItem, matching: .images) {
+                                Label("Photo", systemImage: "photo")
+                                    .frame(maxWidth: .infinity)
                             }
+                            .buttonStyle(.glass)
 
                             if !listenBrainzToken.isEmpty {
+                                Button {
+                                    Task { await attachCurrentSong() }
+                                } label: {
+                                    Label(attachingSong ? "…" : "Song", systemImage: "music.note")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.glass)
+                                .disabled(attachingSong)
+                            }
+
+                            Button {
+                                showDrafts = true
+                            } label: {
+                                Label("Drafts", systemImage: "doc.text")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.glass)
+                        }
+                        .padding(.horizontal)
+
+                        // Options card
+                        VStack(alignment: .leading, spacing: 12) {
+                            if !listenBrainzToken.isEmpty {
                                 Toggle("Include Spotify link", isOn: $includeSpotify)
-                                    .font(.footnote)
                             }
                             if let attachError {
                                 Text(attachError).foregroundStyle(.red).font(.footnote)
                             }
-
                             Toggle("Schedule post", isOn: $schedulePost)
                             if schedulePost {
                                 DatePicker("Post at", selection: $scheduleDate, in: Date()...)
-                                    .datePickerStyle(.compact)
+                                    .datePickerStyle(.graphical)
                             }
-
                             if let error { Text(error).foregroundStyle(.red).font(.footnote) }
                         }
-                        .padding()
-                        .glassEffect(.clear, in: .rect(cornerRadius: 18))
+                        .padding(16)
+                        .glassEffect(.clear, in: .rect(cornerRadius: 20))
                         .padding(.horizontal)
+
+                        // Post button
+                        Button {
+                            Task { await post() }
+                        } label: {
+                            if posting {
+                                ProgressView().tint(.white)
+                            } else {
+                                Text("Post").font(.headline)
+                            }
+                        }
+                        .buttonStyle(.glassProminent)
+                        .tint(theme.color)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal)
+                        .disabled((text.trimmingCharacters(in: .whitespaces).isEmpty && imageData == nil) || posting || posted)
                     }
                     .padding(.vertical)
                 }
