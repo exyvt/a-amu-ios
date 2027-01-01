@@ -50,43 +50,33 @@ struct PostDetailView: View {
                         .padding()
                         .glassEffect(.clear, in: .rect(cornerRadius: cardRadius, style: .continuous))
                     Divider()
-                    if comments.isEmpty && !loading {
-                        Text("No comments yet.").foregroundStyle(.secondary).padding(.vertical)
+                    HStack {
+                        Text("Comments")
+                            .font(.headline)
+                        Text("(\(comments.count))")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    if loading && comments.isEmpty {
+                        ProgressView().tint(theme.color).padding(.vertical)
+                    } else if comments.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "bubble.left.and.bubble.right")
+                                .font(.title2)
+                                .foregroundStyle(.secondary)
+                            Text("No comments yet.")
+                                .foregroundStyle(.secondary)
+                            Text("Be the first to say something.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
                     }
                     ForEach(comments) { c in
-                        HStack(alignment: .top, spacing: 8) {
-                            Button {
-                                openedProfile = c.author.username
-                            } label: {
-                                AsyncImage(url: c.author.avatarURL) { img in img.resizable().scaledToFill() } placeholder: { Circle().fill(.gray.opacity(0.3)) }
-                                    .frame(width: 28, height: 28).clipShape(Circle())
-                            }
-                            .buttonStyle(.plain)
-                            VStack(alignment: .leading) {
-                                HStack(spacing: 4) {
-                                    Text("@\(c.author.username)")
-                                        .font(usernameFont.font(size: 12, weight: .semibold))
-                                    if let badge = c.author.verifiedBadge {
-                                        Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundStyle(badge == "staff" ? .purple : .blue)
-                                    }
-                                }
-                                Text(RichText.attributed(c.content))
-                                    .font(commentFont.font(size: 17 * commentScale))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            Spacer()
-                            if auth.user?.username == c.author.username {
-                                Button {
-                                    if confirmDeleteComment {
-                                        pendingComment = c
-                                    } else {
-                                        Task { await deleteComment(c) }
-                                    }
-                                } label: { Image(systemName: "trash").foregroundStyle(.red) }
-                            }
-                        }
-                        .padding(.vertical, 4)
-                        .transition(.scale(scale: 0.92).combined(with: .opacity))
+                        commentRow(c)
+                            .transition(.scale(scale: 0.92).combined(with: .opacity))
                     }
                     if auth.isLoggedIn {
                         Button {
@@ -110,6 +100,7 @@ struct PostDetailView: View {
                 }
                 .padding()
                 .readableWidth(860)
+                .refreshable { await load() }
                 .animation((animationsEnabled && commentAnimations) ? .spring(response: 0.4 * animationSpeed, dampingFraction: 0.78) : nil, value: comments)
             }
             if makingSnapshot {
@@ -222,6 +213,67 @@ struct PostDetailView: View {
             return
         }
         showComposer = true
+    }
+
+    @ViewBuilder
+    private func commentRow(_ c: APIComment) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Button {
+                openedProfile = c.author.username
+            } label: {
+                AsyncImage(url: c.author.avatarURL) { img in
+                    img.resizable().scaledToFill()
+                } placeholder: {
+                    Circle().fill(.gray.opacity(0.25))
+                        .overlay(Image(systemName: "person.fill").foregroundStyle(.secondary))
+                }
+                .frame(width: 36, height: 36)
+                .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(c.author.display_name.isEmpty ? "@\(c.author.username)" : c.author.display_name)
+                        .font(usernameFont.font(size: 13, weight: .semibold))
+                    if let badge = c.author.verifiedBadge {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.caption2)
+                            .foregroundStyle(badge == "staff" ? .purple : .blue)
+                            .accessibilityLabel(badge == "staff" ? "Staff" : "Verified")
+                    }
+                    Text("@\(c.author.username)")
+                        .font(usernameFont.font(size: 11))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Text(c.created_at.formattedDateOrRelative)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Text(RichText.attributed(c.content))
+                    .font(commentFont.font(size: 16 * commentScale))
+                    .lineSpacing(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            if auth.user?.username == c.author.username {
+                Button {
+                    if confirmDeleteComment {
+                        pendingComment = c
+                    } else {
+                        Task { await deleteComment(c) }
+                    }
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.caption)
+                        .foregroundStyle(.red.opacity(0.8))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.clear, in: .rect(cornerRadius: 16, style: .continuous))
     }
 
     private func load() async {
